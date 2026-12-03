@@ -59,7 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stat b{font-family:var(--font-display);font-size:1.5rem;font-variant-numeric:tabular-nums}
 .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s linear}
-input[type=text],input[type=number],textarea{font:inherit;background:var(--bg);color:var(--fg);border:1.5px solid var(--line);border-radius:10px;padding:11px 14px;width:100%;max-width:300px}
+input[type=text],input[type=number],select,textarea{font:inherit;background:var(--bg);color:var(--fg);border:1.5px solid var(--line);border-radius:10px;padding:11px 14px;width:100%;max-width:300px}
 textarea{max-width:none;resize:vertical}
 input[type=range]{accent-color:var(--accent);width:200px;max-width:100%}
 .fb{min-height:1.5em;font-weight:700}
@@ -180,9 +180,11 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'doodle',tab:'chill',name:'Doodle pad',desc:'Draw anything with finger or mouse.',time:'any',run:doodle},
     {id:'noise',tab:'chill',name:'Calm sounds',desc:'Rain, brown, pink and white noise.',time:'any',run:noise},
 
+    {id:'witch',tab:'fun',name:"Witch's prophecy",desc:'Answer a few questions. The witch predicts your future.',time:'1 min',run:witch},
     {id:'wyr',tab:'fun',name:'Would you rather',desc:'Tough choices, no right answer.',time:'1 min',run:wyr},
     {id:'joke',tab:'fun',name:'Bad jokes',desc:'Groan-worthy one-liners.',time:'1 min',run:function(e){deck(e,JOKES,{label:'Joke',reveal:'Punchline',guess:true})}},
     {id:'fiction',tab:'fun',name:'Fact or fiction',desc:'True or false? Build a streak.',time:'2 min',run:fiction},
+    {id:'predict',tab:'fun',name:'Funny prediction',desc:'Ask the crystal ball. Lucky number included.',time:'30 sec',run:predict},
     {id:'facts',tab:'fun',name:'Odd facts',desc:'Things you can repeat at lunch.',time:'1 min',run:function(e){deck(e,FACTS,{label:'Did you know'})}},
     {id:'twister',tab:'fun',name:'Tongue twisters',desc:'Say each one three times, fast.',time:'1 min',run:function(e){deck(e,TWISTERS,{label:'Say it three times fast'})}},
     {id:'decider',tab:'fun',name:'Decider',desc:'Coin, dice, or pick from your own list.',time:'30 sec',run:decider}
@@ -246,30 +248,54 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     var gw=g.split(' ');
     return norm(ans).split(' ').some(function(w){return w.length>2&&STOP.indexOf(w)<0&&(gw.indexOf(w)>-1||g.indexOf(w)>-1)});
   }
+  function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  function rank(p){
+    if(p>=.85)return ['Mastermind','You solved almost everything. Nothing sleepy about that brain.','By lunchtime you will be asked to settle three office arguments, and you will be right twice.'];
+    if(p>=.6)return ['Sharp thinker','Most of them fell to you. Your head is clearly awake.','Someone will save you a seat at the next quiz night. Expect snacks as a bribe.'];
+    if(p>=.35)return ['Warming up','You got some and missed some. One more round and you will be flying.','A cup of tea around 4 pm will unlock your hidden genius.'];
+    return ['Still waking up','Not your round, and that is fine. Have some water and try again.','You will win the next round right after a snack. This is science, mostly.'];
+  }
   function deck(el,items,o){
-    var order=shuffle(items),i=0,got=0,miss=0,done=false;
-    el.innerHTML=(o.guess?'<div class="stat">'+stat('Correct','gt',0)+stat('Missed','gm',0)+'</div>':'')+'<div class="label" id="dl"></div><div class="big" id="dq"></div>'+(o.guess?'<div class="row"><input type="text" id="dI" autocomplete="off" placeholder="Type your answer" aria-label="Your answer"><button class="btn" id="dc">Check</button></div><div class="fb" id="df"></div>':'')+'<div class="mid accent" id="da" hidden></div><div class="row">'+(o.reveal?'<button class="btn'+(o.guess?' ghost':'')+'" id="dv">'+(o.guess?'Give up':o.reveal)+'</button>':'')+'<button class="btn'+(o.reveal?' ghost':'')+'" id="dn">'+(o.guess?'Skip':'Next')+'</button></div>';
-    function nxt(){i=(i+1)%order.length;load()}
+    var R=o.guess?8:items.length,order=shuffle(items).slice(0,R),i=0,got=0,miss=0,done=false,tries=0,t0=0,last='',rec=[];
+    el.innerHTML=(o.guess?'<div class="stat">'+stat('Correct','gt',0)+stat('Missed','gm',0)+'</div>':'')+'<div class="label" id="dl"></div><div class="big" id="dq"></div>'+(o.guess?'<div class="row"><input type="text" id="dI" autocomplete="off" placeholder="Type your answer" aria-label="Your answer"><button class="btn" id="dc">Check</button></div><div class="fb" id="df"></div>':'')+'<div class="mid accent" id="da" hidden></div><div class="row">'+(o.reveal?'<button class="btn'+(o.guess?' ghost':'')+'" id="dv">'+(o.guess?'Give up':o.reveal)+'</button>':'')+'<button class="btn'+(o.reveal?' ghost':'')+'" id="dn">'+(o.guess?'Skip':'Next')+'</button>'+(o.guess?'<button class="btn ghost" id="dr">See result</button>':'')+'</div>';
+    function nxt(){if(o.guess&&i===order.length-1){result();return}i=(i+1)%order.length;load()}
     function load(){
-      done=false;$('#dl').textContent=o.label+' '+(i+1)+' of '+order.length;$('#dq').textContent=order[i][0];
+      done=false;tries=0;last='';t0=Date.now();$('#dl').textContent=o.label+' '+(i+1)+' of '+order.length;$('#dq').textContent=order[i][0];
       if(o.reveal){$('#da').textContent=order[i][1];$('#da').hidden=true;$('#dv').hidden=false}
       if(o.guess){$('#dI').value='';$('#dI').disabled=false;$('#dc').disabled=false;$('#df').textContent='';$('#df').className='fb';$('#dn').textContent='Skip';$('#dn').className='btn ghost';$('#dI').focus()}
     }
     function finish(ok){
       done=true;if(ok)got++;else miss++;
+      rec.push({q:order[i][0],a:order[i][1],y:ok?last:(last||'(gave up)'),ok:ok,tries:tries,ms:Date.now()-t0});
       $('#gt').textContent=got;$('#gm').textContent=miss;$('#da').hidden=false;$('#dv').hidden=true;$('#dI').disabled=true;$('#dc').disabled=true;
-      $('#dn').textContent='Next';$('#dn').className='btn';
+      $('#dn').textContent=i===order.length-1?'See result':'Next';$('#dn').className='btn';
+    }
+    function result(){
+      var tot=order.length,p=got/tot,rk=rank(p),key='best-'+o.label,pb=+(store(key)||0),nb=got>pb;
+      if(nb)store(key,got);
+      var oks=rec.filter(function(r){return r.ok}),answered=rec.length;
+      var fast=oks.slice().sort(function(a,b){return a.ms-b.ms})[0];
+      var hard=rec.slice().sort(function(a,b){return ((b.ok?0:100)+b.tries)-((a.ok?0:100)+a.tries)})[0];
+      var avg=oks.length?Math.round(oks.reduce(function(s,r){return s+r.ms},0)/oks.length/1000):0;
+      var notes=[];
+      if(fast)notes.push('Fastest answer: "'+esc(fast.y)+'" in '+Math.max(1,Math.round(fast.ms/1000))+' seconds.');
+      if(hard&&(!hard.ok||hard.tries>1))notes.push('Toughest one: "'+esc(hard.q)+'" '+(hard.ok?'It took you '+hard.tries+' tries.':'The answer was '+esc(hard.a)+'.'));
+      if(tot-answered>0)notes.push((tot-answered)+' left unanswered or skipped.');
+      if(oks.length&&oks.every(function(r){return r.tries===1}))notes.push('Every correct answer was right on the first try.');
+      el.innerHTML='<div class="label">Your result</div><div class="big">'+rk[0]+'</div><p class="sub">'+rk[1]+'</p><div class="stat">'+stat('Correct','r1',got+' / '+tot)+stat('Accuracy','r2',Math.round(p*100)+'%')+stat('Avg time to solve','r3',oks.length?avg+' s':'-')+'</div>'+(nb&&got>0?'<p class="good fb">New best for this game.</p>':'<p class="sub">Best so far: '+Math.max(pb,got)+' / '+tot+'.</p>')+'<div><div class="label" style="margin-bottom:6px">Funny prediction</div><p>'+rk[2]+'</p></div>'+(notes.length?'<div><div class="label" style="margin-bottom:6px">What I noticed</div>'+notes.map(function(n){return '<p>'+n+'</p>'}).join('')+'</div>':'')+'<div><div class="label" style="margin-bottom:6px">Review</div>'+rec.map(function(r){return '<p><b class="'+(r.ok?'good':'bad')+'">'+(r.ok?'Right':'Missed')+'</b> '+esc(r.q)+' <span class="sub">Answer: '+esc(r.a)+(r.ok?'':'. You said: '+esc(r.y))+'</span></p>'}).join('')+'</div><div class="row"><button class="btn" id="dpa">Play again</button></div>';
+      $('#dpa').onclick=function(){deck(el,items,o)};
     }
     if(o.reveal&&!o.guess)$('#dv').onclick=function(){$('#da').hidden=false};
     if(o.guess){
       function check(){
-        if(done)return;var v=$('#dI').value;if(!v.trim())return;
+        if(done)return;var v=$('#dI').value;if(!v.trim())return;last=v.trim();tries++;
         if(guessOk(v,order[i][1])){$('#df').textContent='Correct.';$('#df').className='fb good';finish(true)}
         else{$('#df').textContent='Not quite. Try again, or give up to see the answer.';$('#df').className='fb bad';$('#dI').select()}
       }
       $('#dc').onclick=check;
       $('#dI').addEventListener('keydown',function(e){if(e.key==='Enter')check()});
       $('#dv').onclick=function(){$('#df').textContent='The answer is below.';$('#df').className='fb';finish(false)};
+      $('#dr').onclick=function(){if(rec.length)result();else{$('#df').textContent='Answer at least one first.';$('#df').className='fb bad'}};
     }
     $('#dn').onclick=nxt;
     load();
@@ -667,17 +693,122 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
 
   function fiction(el){
     var Q=[['Honey never spoils.',true,'Edible honey has been found in 3,000-year-old tombs.'],['Goldfish only remember things for three seconds.',false,'They can remember things for months.'],['Bananas are berries.',true,'Botanically a banana is a berry. A strawberry is not.'],['The Great Wall of China is visible from the Moon with the naked eye.',false,'It is far too thin to see from that distance.'],['Octopuses have three hearts.',true,'Two pump blood to the gills and one to the body.'],['Lightning never strikes the same place twice.',false,'The Empire State Building is hit about 20 times a year.'],['Humans use only 10 percent of their brains.',false,'Brain imaging shows we use all of it.'],['A day on Venus is longer than a year on Venus.',true,'Venus spins very slowly, taking about 243 Earth days per rotation.'],['Bats are blind.',false,'All bat species can see, and many see well.'],['Sharks are older than trees.',true,'Sharks date back over 400 million years, trees about 350 million.'],['You swallow eight spiders a year in your sleep.',false,'This is a myth. Spiders avoid sleeping humans.'],['Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid.',true,'The Great Pyramid is about 2,500 years older than Cleopatra.']];
-    var order=shuffle(Q),i=0,streak=0,best=+(store('fic')||0),locked=false;
+    var order=shuffle(Q),i=0,streak=0,best=+(store('fic')||0),locked=false,right=0,roundBest=0,missed=[];
     el.innerHTML='<div class="stat">'+stat('Streak','fs',0)+stat('Best streak','fb',best)+'</div><div class="label" id="fl"></div><div class="mid" id="fq"></div><div class="row"><button class="btn" id="ft">True</button><button class="btn ghost" id="ff">False</button></div><div class="fb" id="fr"></div><div class="row"><button class="btn" id="fn" hidden>Next</button></div>';
     function load(){locked=false;var q=order[i];$('#fl').textContent='Statement '+(i+1)+' of '+order.length;$('#fq').textContent=q[0];$('#fr').textContent='';$('#fr').className='fb';$('#fn').hidden=true}
     function ans(v){
       if(locked)return;locked=true;var q=order[i],ok=v===q[1];
-      if(ok){streak++;if(streak>best){best=streak;store('fic',best);$('#fb').textContent=best}}else streak=0;
-      $('#fs').textContent=streak;$('#fr').className='fb '+(ok?'good':'bad');$('#fr').textContent=(ok?'Correct. ':'Not quite. It is '+(q[1]?'true':'false')+'. ')+q[2];$('#fn').hidden=false;$('#fn').focus();
+      if(ok)right++;else missed.push(q);
+      if(ok){streak++;if(streak>roundBest)roundBest=streak;if(streak>best){best=streak;store('fic',best);$('#fb').textContent=best}}else streak=0;
+      $('#fs').textContent=streak;$('#fr').className='fb '+(ok?'good':'bad');$('#fr').textContent=(ok?'Correct. ':'Not quite. It is '+(q[1]?'true':'false')+'. ')+q[2];$('#fn').hidden=false;$('#fn').textContent=i===order.length-1?'See result':'Next';$('#fn').focus();
     }
     $('#ft').onclick=function(){ans(true)};$('#ff').onclick=function(){ans(false)};
-    $('#fn').onclick=function(){i=(i+1)%order.length;load()};
+    function result(){
+      var tot=order.length,rk=rank(right/tot),pb=+(store('best-fiction')||0),nb=right>pb;if(nb)store('best-fiction',right);
+      var trueMiss=missed.filter(function(m){return m[1]}).length,falseMiss=missed.length-trueMiss,note='';
+      if(missed.length>1&&trueMiss>falseMiss)note='You tended to doubt statements that were actually true. Real facts can sound too strange to be real.';
+      else if(missed.length>1&&falseMiss>trueMiss)note='You tended to believe statements that were actually myths. Popular claims are often wrong.';
+      else if(!missed.length)note='You did not miss a single one.';
+      el.innerHTML='<div class="label">Your result</div><div class="big">'+rk[0]+'</div><p class="sub">'+rk[1]+'</p><div class="stat">'+stat('Correct','r1',right+' / '+tot)+stat('Accuracy','r2',Math.round(right/tot*100)+'%')+stat('Longest streak','r3',roundBest)+'</div>'+(nb&&right>0?'<p class="good fb">New best for this game.</p>':'<p class="sub">Best so far: '+Math.max(pb,right)+' / '+tot+'.</p>')+'<div><div class="label" style="margin-bottom:6px">Funny prediction</div><p>'+rk[2]+'</p></div>'+(note?'<div><div class="label" style="margin-bottom:6px">What I noticed</div><p>'+note+'</p></div>':'')+(missed.length?'<div><div class="label" style="margin-bottom:6px">Worth remembering</div>'+missed.map(function(m){return '<p>'+esc(m[0])+' <b>'+(m[1]?'True':'False')+'.</b> <span class="sub">'+esc(m[2])+'</span></p>'}).join('')+'</div>':'')+'<div class="row"><button class="btn" id="fpa">Play again</button></div>';
+      $('#fpa').onclick=function(){fiction(el)};
+    }
+    $('#fn').onclick=function(){if(i===order.length-1){result();return}i++;load()};
     load();
+  }
+
+  function wseed(t){var h=2166136261;for(var i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return h>>>0}
+  function wrng(a){return function(){a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+
+  function witch(el){
+    var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    var FAM=['a grumpy owl','a black cat with opinions','a clever raven','a sleepy toad','a nosy bat','a tiny spider with big plans','a hedgehog in a pointy hat','a dramatic crow','a glowing firefly','a pumpkin-loving bat','a wise old goat','a snowy owl who judges you'];
+    var FOODS=[['pizza','Pizza'],['curry','Rice and curry'],['noodles','Noodles'],['sweets','Sweets'],['fruit','Fruit'],['tea','Tea or coffee']];
+    var MOODS=[['sleepy','Sleepy'],['lazy','Lazy'],['bored','Bored'],['hyper','Hyper']];
+    var POTS=[['green','#2e9e63'],['purple','#8e5bd0'],['red','#d9534f'],['gold','#e8b923']];
+    var MOOD={
+      sleepy:'The cauldron sees heavy eyelids. A glorious nap is written in your stars, but a bigger yawn arrives first.',
+      lazy:'The spirits report that your sofa has filed a claim on you. Resist it for at least ten minutes.',
+      bored:'The crows are bored too. They drew straws, and you are about to have an interesting afternoon.',
+      hyper:'Sparks fly from your fingers. Please stay away from the kettle and the group chat.'};
+    var FOOD={
+      pizza:'Cheese runs through your destiny. A stranger will offer you the last slice, and it is a trap of kindness.',
+      curry:'The rice and curry spirits promise that tomorrow\'s lunch will be even better than today\'s.',
+      noodles:'Your fate is long and slippery like noodles, but it will reach your mouth in the end.',
+      sweets:'The sugar goblins have chosen you. A sweet surprise arrives within three days.',
+      fruit:'The fruit fairies smile on you. A banana-peel prank is also foretold, so watch your step.',
+      tea:'Your future steams gently in a cup. Someone will ask your advice, and you will answer with a sip first.'};
+    var CARDS=[['The Sofa','Comfort calls, but so does the task you have been avoiding.'],['The Deadline','It is closer than it looks, and it knows where you live.'],['The Coffee','A brilliant idea arrives twenty minutes after the last sip.'],['The Umbrella','Carry it and the sky stays dry. Forget it and the sky sulks.'],['The Wi-Fi','It will drop at the best possible moment. Breathe.'],['The Biscuit','One biscuit will change someone\'s mood, perhaps yours.']];
+    var POT={
+      green:'Your green potion brings luck in small things: seats, signals and parking.',
+      purple:'Your purple potion hints at strange dreams tonight. Never trust a dream about unfinished homework.',
+      red:'Your red potion adds courage. Spend it on something brave, such as replying to that old message.',
+      gold:'Your gold potion promises a small windfall, perhaps a coin in an old coat.'};
+    var END=['So it is written. So it is stirred.','Cackle responsibly.','The witch has spoken. She also wants a cup of tea.','Beware of anyone who says "quick question".','Now go. The cauldron needs a nap.'];
+    var CURSED=['the third drawer','a mismatched sock','the office printer','the TV remote','a tangled charger','the last teabag'];
+    var mood='sleepy',pot='green',card=0,n=0;
+
+    el.innerHTML='<p class="sub">Answer a few questions and the witch will read your future from them. Same answers, same prophecy. Change an answer and the stars change too.</p>'
+      +'<div class="opt" style="max-width:340px"><label class="label" for="wname">Your name</label><input type="text" id="wname" maxlength="30" placeholder="Your name" autocomplete="off">'
+      +'<label class="label" for="wmonth">Month you were born</label><select id="wmonth">'+MONTHS.map(function(m,i){return '<option value="'+i+'">'+m+'</option>'}).join('')+'</select>'
+      +'<label class="label" for="wfood">Favourite food</label><select id="wfood">'+FOODS.map(function(f){return '<option value="'+f[0]+'">'+f[1]+'</option>'}).join('')+'</select></div>'
+      +'<div><div class="label" style="margin-bottom:8px">How do you feel right now?</div><div class="row" id="wmoods"></div></div>'
+      +'<div><div class="label" style="margin-bottom:8px">Pick a potion</div><div class="row" id="wpots"></div></div>'
+      +'<div><div class="label" style="margin-bottom:8px">Pick a card</div><div class="row" id="wcards"></div></div>'
+      +'<div class="row"><button class="btn" id="wcast">Cast the spell</button></div><div class="body" id="wout"></div>';
+
+    function chips(){
+      $('#wmoods').innerHTML=MOODS.map(function(m){return '<button class="btn ghost" data-m="'+m[0]+'" aria-pressed="'+(m[0]===mood)+'">'+m[1]+'</button>'}).join('');
+      $('#wpots').innerHTML=POTS.map(function(c){return '<button class="sw" data-p="'+c[0]+'" aria-pressed="'+(c[0]===pot)+'" aria-label="'+c[0]+' potion" style="background:'+c[1]+'"></button>'}).join('');
+      $('#wcards').innerHTML=[0,1,2].map(function(k){return '<button class="btn ghost" data-k="'+k+'" aria-pressed="'+(k===card)+'">Card '+(k+1)+'</button>'}).join('');
+    }
+    chips();
+    $('#wmoods').onclick=function(e){var b=e.target.closest('[data-m]');if(b){mood=b.dataset.m;n=0;chips()}};
+    $('#wpots').onclick=function(e){var b=e.target.closest('[data-p]');if(b){pot=b.dataset.p;n=0;chips()}};
+    $('#wcards').onclick=function(e){var b=e.target.closest('[data-k]');if(b){card=+b.dataset.k;n=0;chips()}};
+
+    function cast(){
+      var name=$('#wname').value.trim(),month=+$('#wmonth').value,food=$('#wfood').value;
+      var r=wrng(wseed([name.toLowerCase(),month,food,mood,pot,card,n].join('|')));
+      $('#wout').innerHTML='<div class="mid">The cauldron bubbles...</div>';
+      later(function(){
+        var cd=CARDS[(card+Math.floor(r()*6))%6],fam=FAM[month],cur=CURSED[Math.floor(r()*CURSED.length)],end=END[Math.floor(r()*END.length)];
+        var power=40+Math.floor(r()*61),luck=Math.floor(r()*101),nap=Math.floor(r()*101),num=1+Math.floor(r()*99);
+        $('#wout').innerHTML='<div class="label">The prophecy of '+esc(name||'a mysterious stranger')+'</div>'
+          +'<div class="big">Your familiar is '+esc(fam)+'.</div>'
+          +'<p>'+MOOD[mood]+'</p><p>'+FOOD[food]+'</p><p><b>'+cd[0]+'.</b> '+cd[1]+'</p><p>'+POT[pot]+'</p><p class="accent"><b>'+end+'</b></p>'
+          +'<div class="stat">'+stat('Magic power','w1',power+'%')+stat('Luck','w2',luck+'%')+stat('Chance of a nap','w3',nap+'%')+stat('Lucky number','w4',num)+'</div>'
+          +'<p class="sub">Beware of '+cur+' this week.</p><div class="row"><button class="btn ghost" id="wagain">Cast again</button></div><p class="sub">For entertainment only. The witch is not a doctor.</p>';
+        $('#wagain').onclick=function(){n++;cast()};
+      },900);
+    }
+    $('#wcast').onclick=function(){n=0;cast()};
+  }
+
+  function predict(el){
+    var CATS=[['today','My day'],['work','Work'],['food','Food'],['luck','Luck']],cat='today',n=0;
+    var P={
+      today:['By 3 pm you will say "one last thing" and it will not be the last thing.','Someone will ask if you have a minute. They will need eleven.','Your coffee will go cold at the exact moment it becomes drinkable.','You will remember something important just as you leave the building.','A great idea will arrive in the shower and be gone before you find a towel.','You will win an argument with yourself today. Both sides are proud.','You will find what you were searching for in the last place you look. As always.'],
+      work:['Your next meeting will begin with "Can everyone see my screen?"','A bug that vanishes when you show it to someone will return at 4:59 pm.','You will type a long message, delete it, and send something much shorter. Wise.','Your to-do list will grow by two items for every one you finish.','Somebody will say "quick question". It will not be quick.','A file named final_v2_REAL will turn out not to be final.'],
+      food:['You will open the fridge three times and be surprised by it each time.','A snack will appear. You will not remember buying it. You will be grateful.','Lunch will be decided after 25 minutes of "I do not mind".','The last biscuit will be yours. Nobody saw anything.','Tea or coffee will fix everything for about forty minutes.','You will say "just one slice" and mean it very sincerely.'],
+      luck:['A parking spot or a window seat will appear at the perfect moment.','The traffic light will turn green just as you arrive. Do not tell anyone how you did it.','Your phone will hold its battery until you reach the charger. Barely.','Someone will hold a door for you and you will do the awkward half-jog.','You will find a coin. A small win, and it costs you nothing.','The queue you did not pick will move faster. Accept it.']
+    };
+    var COLS=['teal','amber','coral','sky blue','violet','lime green','mustard','plum'];
+    el.innerHTML='<p class="sub">Type your name, pick a topic, and the crystal ball will speak. Entirely unscientific.</p><div class="row"><input type="text" id="pn" placeholder="Your name (optional)" aria-label="Your name" maxlength="30"></div><div class="row" id="pc"></div><div class="row"><button class="btn" id="pg">Reveal my prediction</button></div><div id="po"></div><p class="sub">For entertainment only. Not financial, medical or snack advice.</p>';
+    function chips(){$('#pc').innerHTML=CATS.map(function(c){return '<button class="btn ghost" data-c="'+c[0]+'" aria-pressed="'+(c[0]===cat)+'">'+c[1]+'</button>'}).join('')}
+    chips();
+    function seed(t){var h=2166136261;for(var i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return h>>>0}
+    function rng(a){return function(){a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+    $('#pc').onclick=function(e){var b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;n=0;chips()}};
+    function reveal(){
+      var name=$('#pn').value.trim(),r=rng(seed(name.toLowerCase()+new Date().toDateString()+cat+n)),L=P[cat];
+      $('#po').innerHTML='<div class="mid">The crystal ball is thinking...</div>';
+      later(function(){
+        var line=L[Math.floor(r()*L.length)],num=1+Math.floor(r()*99),col=COLS[Math.floor(r()*COLS.length)],en=20+Math.floor(r()*80),nap=Math.floor(r()*100);
+        $('#po').innerHTML='<div class="label">'+(name?esc(name)+', here is your forecast':'Your forecast')+'</div><div class="big">'+esc(line)+'</div><div class="stat">'+stat('Lucky number','p1',num)+stat('Lucky colour','p2',col)+stat('Energy forecast','p3',en+'%')+stat('Chance of a nap','p4',nap+'%')+'</div><div class="row"><button class="btn ghost" id="pa">Another prediction</button></div>';
+        $('#pa').onclick=function(){n++;reveal()};
+      },700);
+    }
+    $('#pg').onclick=function(){n=0;reveal()};
   }
 
   function decider(el){
