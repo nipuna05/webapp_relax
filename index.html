@@ -85,6 +85,10 @@ input[type=range]{accent-color:var(--accent);width:200px;max-width:100%}
 .ttt{grid-template-columns:repeat(3,1fr)}
 .ttt button{background:var(--bg);border:1.5px solid var(--line);color:var(--fg)}
 .ttt button.o{color:var(--warm)}.ttt button.x{color:var(--accent)}
+.mines{grid-template-columns:repeat(9,1fr);gap:3px;max-width:400px}
+.sq.mines > button{aspect-ratio:1;border-radius:6px;font-size:1rem;padding:0;background:color-mix(in srgb,var(--accent) 60%,var(--surface));color:var(--fg);user-select:none}
+.sq.mines > button.r{background:var(--bg);border:1.5px solid var(--line);cursor:default}
+.sq.mines > button.boom{background:var(--bad);color:#fff;border-color:var(--bad)}
 .moles{grid-template-columns:repeat(3,1fr)}
 .moles button{background:var(--bg);border:1.5px solid var(--line);color:transparent}
 .moles button.up{background:var(--warm);color:#000;border-color:var(--warm)}
@@ -168,6 +172,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'ttt',tab:'games',name:'Tic-tac-toe',desc:'You are X. Play the computer.',time:'1 min',run:ttt},
     {id:'whack',tab:'games',name:'Whack-a-mole',desc:'Tap the orange squares in 30 seconds.',time:'1 min',run:whack},
     {id:'snake',tab:'games',name:'Snake',desc:'Eat, grow, and do not hit the walls.',time:'3 min',run:snake},
+    {id:'mines',tab:'games',name:'Minesweeper',desc:'Find all 10 bombs without stepping on one.',time:'3 min',run:mines},
     {id:'g2048',tab:'games',name:'2048',desc:'Slide and merge tiles. Arrows or swipe.',time:'5 min',run:g2048},
 
     {id:'breathe',tab:'chill',name:'Box breathing',desc:'In, hold, out, hold. Four seconds each.',time:'2 min',run:breathe},
@@ -473,6 +478,49 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
       if(!alive)start();if(Math.abs(dx)>Math.abs(dy))turn(dx>0?1:-1,0);else turn(0,dy>0?1:-1)});
     $('#nst').onclick=start;
     s=[[10,10],[9,10],[8,10]];dir=nd=[1,0];place();draw();
+  }
+
+  function mines(el){
+    var N=9,M=10,mine,cnt,rev,flg,over,started,flagMode=false,t=0,h,best=store('mines'),boom=-1;
+    var COL=['','#3b82c4','#2e9e63','#d9534f','#8e5bd0','#d17b2c','#1fa88f','#c9a227','#8a9aa0'];
+    el.innerHTML='<div class="stat">'+stat('Bombs left','mf',M)+stat('Time','mt',0)+stat('Best','mb',best?best+' s':'-')+'</div><div class="sq mines" id="mg"></div><div class="row"><button class="btn ghost" id="mfm" aria-pressed="false">Flag mode</button><button class="btn" id="mn">New game</button></div><div class="fb" id="mm2">Tap to open a square. Numbers show how many bombs touch it. Use Flag mode (or right-click) to mark bombs.</div>';
+    function nb(i){var r=Math.floor(i/N),c=i%N,o=[];for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;var rr=r+dr,cc=c+dc;if(rr>=0&&cc>=0&&rr<N&&cc<N)o.push(rr*N+cc)}return o}
+    function reset(){
+      clearInterval(h);mine=[];cnt=[];rev=[];flg=[];for(var i=0;i<N*N;i++){mine.push(false);cnt.push(0);rev.push(false);flg.push(false)}
+      over=false;started=false;t=0;boom=-1;$('#mt').textContent=0;$('#mm2').className='fb';$('#mm2').textContent='Tap to open a square. Numbers show how many bombs touch it. Use Flag mode (or right-click) to mark bombs.';draw();
+    }
+    function plant(safe){var n=0,ban=nb(safe).concat([safe]);while(n<M){var k=rnd(0,N*N-1);if(mine[k]||ban.indexOf(k)>-1)continue;mine[k]=true;n++}for(var i=0;i<N*N;i++)cnt[i]=nb(i).filter(function(x){return mine[x]}).length}
+    function open(i){if(rev[i]||flg[i])return;rev[i]=true;if(!mine[i]&&cnt[i]===0)nb(i).forEach(open)}
+    function draw(){
+      var h2='',fl=0;
+      for(var i=0;i<N*N;i++){
+        var c='',txt='',st='';if(flg[i])fl++;
+        if(rev[i]&&!mine[i]){c='r';if(cnt[i]){txt=cnt[i];st=' style="color:'+COL[cnt[i]]+'"'}}
+        else if(over&&mine[i]&&!flg[i]){c='r'+(i===boom?' boom':'');txt='*'}
+        else if(flg[i])txt='⚑';
+        h2+='<button data-i="'+i+'" class="'+c+'"'+st+' aria-label="Square">'+txt+'</button>';
+      }
+      $('#mg').innerHTML=h2;$('#mf').textContent=M-fl;
+    }
+    function finish(win){
+      over=true;clearInterval(h);draw();
+      if(win){$('#mm2').textContent='Cleared in '+t+' seconds.';$('#mm2').className='fb good';if(!best||t<+best){best=t;store('mines',t);$('#mb').textContent=t+' s'}}
+      else{$('#mm2').textContent='Boom. You hit a bomb.';$('#mm2').className='fb bad'}
+    }
+    function toggleFlag(i){if(rev[i])return;flg[i]=!flg[i];draw()}
+    $('#mg').onclick=function(e){
+      var b=e.target.closest('[data-i]');if(!b||over)return;var i=+b.dataset.i;
+      if(flagMode){toggleFlag(i);return}
+      if(flg[i]||rev[i])return;
+      if(!started){plant(i);started=true;h=every(function(){t++;$('#mt').textContent=t},1000)}
+      if(mine[i]){boom=i;rev[i]=true;finish(false);return}
+      open(i);draw();
+      var left=0;for(var k=0;k<N*N;k++)if(!rev[k]&&!mine[k])left++;
+      if(left===0){for(var k2=0;k2<N*N;k2++)if(mine[k2])flg[k2]=true;finish(true)}
+    };
+    $('#mg').oncontextmenu=function(e){var b=e.target.closest('[data-i]');if(!b)return;e.preventDefault();if(!over)toggleFlag(+b.dataset.i)};
+    $('#mfm').onclick=function(){flagMode=!flagMode;this.setAttribute('aria-pressed',flagMode)};
+    $('#mn').onclick=reset;reset();
   }
 
   function g2048(el){
