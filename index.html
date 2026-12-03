@@ -162,7 +162,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'memory',tab:'brain',name:'Memory match',desc:'Flip cards and find all eight pairs.',time:'2 min',run:memory},
     {id:'simon',tab:'brain',name:'Pattern memory',desc:'Watch the colours, then repeat the pattern.',time:'2 min',run:simon},
     {id:'typing',tab:'brain',name:'Typing test',desc:'Type a sentence and see your speed.',time:'1 min',run:typing},
-    {id:'riddle',tab:'brain',name:'Riddles',desc:'Think first, then reveal the answer.',time:'2 min',run:function(e){deck(e,RIDDLES,{label:'Riddle',reveal:'Show answer'})}},
+    {id:'riddle',tab:'brain',name:'Riddles',desc:'Think first, then reveal the answer.',time:'2 min',run:function(e){deck(e,RIDDLES,{label:'Riddle',reveal:'Show answer',guess:true})}},
 
     {id:'reaction',tab:'games',name:'Reaction test',desc:'Tap the moment the pad turns green.',time:'1 min',run:reaction},
     {id:'ttt',tab:'games',name:'Tic-tac-toe',desc:'You are X. Play the computer.',time:'1 min',run:ttt},
@@ -176,7 +176,8 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'noise',tab:'chill',name:'Calm sounds',desc:'Rain, brown, pink and white noise.',time:'any',run:noise},
 
     {id:'wyr',tab:'fun',name:'Would you rather',desc:'Tough choices, no right answer.',time:'1 min',run:wyr},
-    {id:'joke',tab:'fun',name:'Bad jokes',desc:'Groan-worthy one-liners.',time:'1 min',run:function(e){deck(e,JOKES,{label:'Joke',reveal:'Punchline'})}},
+    {id:'joke',tab:'fun',name:'Bad jokes',desc:'Groan-worthy one-liners.',time:'1 min',run:function(e){deck(e,JOKES,{label:'Joke',reveal:'Punchline',guess:true})}},
+    {id:'fiction',tab:'fun',name:'Fact or fiction',desc:'True or false? Build a streak.',time:'2 min',run:fiction},
     {id:'facts',tab:'fun',name:'Odd facts',desc:'Things you can repeat at lunch.',time:'1 min',run:function(e){deck(e,FACTS,{label:'Did you know'})}},
     {id:'twister',tab:'fun',name:'Tongue twisters',desc:'Say each one three times, fast.',time:'1 min',run:function(e){deck(e,TWISTERS,{label:'Say it three times fast'})}},
     {id:'decider',tab:'fun',name:'Decider',desc:'Coin, dice, or pick from your own list.',time:'30 sec',run:decider}
@@ -233,11 +234,13 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
 
   /* ---------- generic: card deck ---------- */
   function deck(el,items,o){
-    var order=shuffle(items),i=0;
-    el.innerHTML='<div class="label" id="dl"></div><div class="big" id="dq"></div><div class="mid accent" id="da" hidden></div><div class="row">'+(o.reveal?'<button class="btn" id="dv">'+o.reveal+'</button>':'')+'<button class="btn'+(o.reveal?' ghost':'')+'" id="dn">Next</button></div>';
-    function load(){$('#dl').textContent=o.label+' '+(i+1)+' of '+order.length;$('#dq').textContent=order[i][0];if(o.reveal){$('#da').textContent=order[i][1];$('#da').hidden=true}}
-    if(o.reveal)$('#dv').onclick=function(){$('#da').hidden=false};
-    $('#dn').onclick=function(){i=(i+1)%order.length;load()};
+    var order=shuffle(items),i=0,got=0,miss=0;
+    el.innerHTML=(o.guess?'<div class="stat">'+stat('Got it','gt',0)+stat('Missed','gm',0)+'</div>':'')+'<div class="label" id="dl"></div><div class="big" id="dq"></div><div class="mid accent" id="da" hidden></div><div class="row">'+(o.reveal?'<button class="btn" id="dv">'+o.reveal+'</button>':'')+(o.guess?'<button class="btn" id="dg" hidden>Got it</button><button class="btn ghost" id="dm" hidden>Missed it</button>':'')+'<button class="btn'+(o.reveal?' ghost':'')+'" id="dn">'+(o.guess?'Skip':'Next')+'</button></div>';
+    function nxt(){i=(i+1)%order.length;load()}
+    function load(){$('#dl').textContent=o.label+' '+(i+1)+' of '+order.length;$('#dq').textContent=order[i][0];if(o.reveal){$('#da').textContent=order[i][1];$('#da').hidden=true;$('#dv').hidden=false}if(o.guess){$('#dg').hidden=true;$('#dm').hidden=true}}
+    if(o.reveal)$('#dv').onclick=function(){$('#da').hidden=false;if(o.guess){$('#dv').hidden=true;$('#dg').hidden=false;$('#dm').hidden=false}};
+    if(o.guess){$('#dg').onclick=function(){got++;$('#gt').textContent=got;nxt()};$('#dm').onclick=function(){miss++;$('#gm').textContent=miss;nxt()}}
+    $('#dn').onclick=nxt;
     load();
   }
 
@@ -572,7 +575,8 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
   /* ---------- Fun ---------- */
   function wyr(el){
     var order=shuffle(WYR),i=0,picked=+(store('wyr')||0);
-    el.innerHTML='<div class="label" id="wl"></div><div class="mid">Would you rather...</div><div class="opt" id="wo"></div><div class="fb" id="wf"></div><div class="row"><button class="btn" id="wn">Skip</button></div><div class="stat">'+stat('Choices made','wc',picked)+'</div>';
+    el.innerHTML='<div class="label" id="wl"></div><div class="mid">Would you rather...</div><div class="opt" id="wo"></div><div class="fb" id="wf"></div><div class="row"><button class="btn" id="wn">Skip</button></div><div class="stat">'+stat('Choices made','wc',picked)+'</div><div id="wh"></div>';
+    var hist=[];
     function load(){
       var q=order[i],ch=shuffle([0,1]);
       $('#wl').textContent='Question '+(i+1)+' of '+order.length;$('#wf').textContent='';$('#wn').textContent='Skip';$('#wn').className='btn ghost';
@@ -581,9 +585,24 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     $('#wo').onclick=function(e){
       var b=e.target.closest('[data-k]');if(!b||$('#wn').textContent==='Next')return;
       b.className='ok';$('#wf').textContent='You chose: '+order[i][+b.dataset.k]+'.';
-      picked++;store('wyr',picked);$('#wc').textContent=picked;$('#wn').textContent='Next';$('#wn').className='btn';
+      hist.unshift(order[i][+b.dataset.k]);hist=hist.slice(0,5);$('#wh').innerHTML='<div class="label" style="margin-bottom:6px">Your recent picks</div>'+hist.map(function(h){return '<p class="sub">- '+h.charAt(0).toUpperCase()+h.slice(1)+'</p>'}).join('');picked++;store('wyr',picked);$('#wc').textContent=picked;$('#wn').textContent='Next';$('#wn').className='btn';
     };
     $('#wn').onclick=function(){i=(i+1)%order.length;load()};
+    load();
+  }
+
+  function fiction(el){
+    var Q=[['Honey never spoils.',true,'Edible honey has been found in 3,000-year-old tombs.'],['Goldfish only remember things for three seconds.',false,'They can remember things for months.'],['Bananas are berries.',true,'Botanically a banana is a berry. A strawberry is not.'],['The Great Wall of China is visible from the Moon with the naked eye.',false,'It is far too thin to see from that distance.'],['Octopuses have three hearts.',true,'Two pump blood to the gills and one to the body.'],['Lightning never strikes the same place twice.',false,'The Empire State Building is hit about 20 times a year.'],['Humans use only 10 percent of their brains.',false,'Brain imaging shows we use all of it.'],['A day on Venus is longer than a year on Venus.',true,'Venus spins very slowly, taking about 243 Earth days per rotation.'],['Bats are blind.',false,'All bat species can see, and many see well.'],['Sharks are older than trees.',true,'Sharks date back over 400 million years, trees about 350 million.'],['You swallow eight spiders a year in your sleep.',false,'This is a myth. Spiders avoid sleeping humans.'],['Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid.',true,'The Great Pyramid is about 2,500 years older than Cleopatra.']];
+    var order=shuffle(Q),i=0,streak=0,best=+(store('fic')||0),locked=false;
+    el.innerHTML='<div class="stat">'+stat('Streak','fs',0)+stat('Best streak','fb',best)+'</div><div class="label" id="fl"></div><div class="mid" id="fq"></div><div class="row"><button class="btn" id="ft">True</button><button class="btn ghost" id="ff">False</button></div><div class="fb" id="fr"></div><div class="row"><button class="btn" id="fn" hidden>Next</button></div>';
+    function load(){locked=false;var q=order[i];$('#fl').textContent='Statement '+(i+1)+' of '+order.length;$('#fq').textContent=q[0];$('#fr').textContent='';$('#fr').className='fb';$('#fn').hidden=true}
+    function ans(v){
+      if(locked)return;locked=true;var q=order[i],ok=v===q[1];
+      if(ok){streak++;if(streak>best){best=streak;store('fic',best);$('#fb').textContent=best}}else streak=0;
+      $('#fs').textContent=streak;$('#fr').className='fb '+(ok?'good':'bad');$('#fr').textContent=(ok?'Correct. ':'Not quite. It is '+(q[1]?'true':'false')+'. ')+q[2];$('#fn').hidden=false;$('#fn').focus();
+    }
+    $('#ft').onclick=function(){ans(true)};$('#ff').onclick=function(){ans(false)};
+    $('#fn').onclick=function(){i=(i+1)%order.length;load()};
     load();
   }
 
