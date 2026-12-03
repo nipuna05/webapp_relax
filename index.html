@@ -110,6 +110,14 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
 .kb button.hit{border-color:var(--good);color:var(--good)}
 .kb button.miss{border-color:var(--bad);color:var(--bad)}
 .lines p{margin:0 0 6px}
+.sud{grid-template-columns:repeat(4,1fr);gap:4px;max-width:320px}
+.sq.sud > button{aspect-ratio:1;border-radius:8px;font-size:1.6rem;background:var(--bg);border:1.5px solid var(--line);color:var(--accent);padding:0}
+.sq.sud > button.g{color:var(--fg);background:color-mix(in srgb,var(--line) 60%,var(--bg))}
+.sq.sud > button.sel{outline:3px solid var(--warm)}
+.sq.sud > button.bad{color:var(--bad);border-color:var(--bad)}
+.sq.sud > button:nth-child(4n+2){border-right:4px solid var(--fg)}
+.sq.sud > button:nth-child(n+5):nth-child(-n+8){border-bottom:4px solid var(--fg)}
+.inkbtn{min-width:90px}
 @media (prefers-reduced-motion:reduce){.orb,.card,.sp,.bub button{transition:none}}
 </style>
 
@@ -174,6 +182,8 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'dare',tab:'move',name:'Micro-dares',desc:'Tiny things to do right now.',time:'30 sec',run:dare},
     {id:'nap',tab:'move',name:'Power nap timer',desc:'A short nap with an alarm. Keep this tab open.',time:'10-20 min',run:nap},
 
+    {id:'sudoku',tab:'brain',name:'Mini Sudoku',desc:'Fill the 4 by 4 grid. No repeats in rows, columns or boxes.',time:'3 min',run:sudoku},
+    {id:'stroop',tab:'brain',name:'Colour clash',desc:'Tap the colour of the ink, not the word.',time:'1 min',run:stroop},
     {id:'math',tab:'brain',name:'Math sprint',desc:'Solve as many sums as you can in 45 seconds.',time:'1 min',run:math},
     {id:'scramble',tab:'brain',name:'Word scramble',desc:'Unscramble everyday words with a hint.',time:'2 min',run:scramble},
     {id:'quiz',tab:'brain',name:'Quick quiz',desc:'Ten general knowledge questions.',time:'2 min',run:quiz},
@@ -190,12 +200,15 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'mines',tab:'games',name:'Minesweeper',desc:'Find all 10 bombs without stepping on one.',time:'3 min',run:mines},
     {id:'g2048',tab:'games',name:'2048',desc:'Slide and merge tiles. Arrows or swipe.',time:'5 min',run:g2048},
 
+    {id:'focus',tab:'chill',name:'Focus timer',desc:'Work in short blocks with breaks that remind you to move.',time:'25 min',run:focus},
+    {id:'gratitude',tab:'chill',name:'One good thing',desc:'Write one good thing from today and keep a list.',time:'1 min',run:gratitude},
     {id:'breathe',tab:'chill',name:'Box breathing',desc:'In, hold, out, hold. Four seconds each.',time:'2 min',run:breathe},
     {id:'bubbles',tab:'chill',name:'Bubble wrap',desc:'Pop every bubble. Nothing else to do.',time:'2 min',run:bubbles},
     {id:'doodle',tab:'chill',name:'Doodle pad',desc:'Draw anything with finger or mouse.',time:'any',run:doodle},
     {id:'noise',tab:'chill',name:'Calm sounds',desc:'Rain, brown, pink and white noise.',time:'any',run:noise},
 
     {id:'snack',tab:'fun',name:'Which snack are you?',desc:'Five questions. One very accurate snack.',time:'1 min',run:snack},
+    {id:'names',tab:'fun',name:'Silly name maker',desc:'Your wizard, pirate, hero or space name.',time:'30 sec',run:names},
     {id:'witch',tab:'fun',name:"Witch's prophecy",desc:'Answer a few questions. The witch predicts your future.',time:'1 min',run:witch},
     {id:'wyr',tab:'fun',name:'Would you rather',desc:'Tough choices, no right answer.',time:'1 min',run:wyr},
     {id:'joke',tab:'fun',name:'Bad jokes',desc:'Groan-worthy one-liners.',time:'1 min',run:function(e){deck(e,JOKES,{label:'Joke',reveal:'Punchline',guess:true})}},
@@ -992,6 +1005,113 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
       $('#sa2').onclick=start;
     }
     start();
+  }
+
+  /* ---------- Mini Sudoku ---------- */
+  function sudoku(el){
+    var g,giv,sel=-1,over=false,wins=+(store('sudoku')||0);
+    el.innerHTML='<div class="stat">'+stat('Puzzles solved','sw',wins)+'</div><div class="sq sud" id="sg"></div><div class="row" id="sp"></div><div class="row"><button class="btn ghost" id="sn">New puzzle</button></div><div class="fb" id="sf">Tap a square, then a number.</div>';
+    $('#sp').innerHTML=[1,2,3,4].map(function(n){return '<button class="btn ghost" data-n="'+n+'">'+n+'</button>'}).join('')+'<button class="btn ghost" data-n="0">Erase</button>';
+    function make(){
+      var base=[[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]],dig=shuffle([1,2,3,4]),rows=[],cols=[];
+      shuffle([0,1]).forEach(function(b){shuffle([0,1]).forEach(function(r){rows.push(b*2+r)})});
+      shuffle([0,1]).forEach(function(b){shuffle([0,1]).forEach(function(c){cols.push(b*2+c)})});
+      g=[];for(var r=0;r<4;r++)for(var c=0;c<4;c++)g.push(dig[base[rows[r]][cols[c]]-1]);
+      shuffle([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]).slice(0,8).forEach(function(i){g[i]=0});
+      giv=g.map(function(v){return v!==0});sel=-1;over=false;$('#sf').textContent='Tap a square, then a number.';$('#sf').className='fb';draw();
+    }
+    function bad(i){
+      var v=g[i];if(!v)return false;var r=Math.floor(i/4),c=i%4;
+      for(var j=0;j<16;j++){if(j===i||g[j]!==v)continue;var jr=Math.floor(j/4),jc=j%4;
+        if(jr===r||jc===c||(Math.floor(jr/2)===Math.floor(r/2)&&Math.floor(jc/2)===Math.floor(c/2)))return true}
+      return false;
+    }
+    function draw(){
+      $('#sg').innerHTML=g.map(function(v,i){return '<button data-i="'+i+'" class="'+(giv[i]?'g ':'')+(i===sel?'sel ':'')+(bad(i)?'bad':'')+'" aria-label="Square '+(i+1)+'">'+(v||'')+'</button>'}).join('');
+    }
+    $('#sg').onclick=function(e){var b=e.target.closest('[data-i]');if(!b||over)return;var i=+b.dataset.i;sel=giv[i]?-1:i;draw()};
+    $('#sp').onclick=function(e){
+      var b=e.target.closest('[data-n]');if(!b||over||sel<0)return;g[sel]=+b.dataset.n;draw();
+      var full=g.every(function(v){return v}),ok=full&&!g.some(function(v,i){return bad(i)});
+      if(ok){over=true;wins++;store('sudoku',wins);$('#sw').textContent=wins;$('#sf').textContent='Solved. Nicely done.';$('#sf').className='fb good'}
+      else if(full){$('#sf').textContent='Not quite. Red numbers repeat in a row, column or box.';$('#sf').className='fb bad'}
+      else{$('#sf').textContent='';$('#sf').className='fb'}
+    };
+    $('#sn').onclick=make;make();
+  }
+
+  /* ---------- Colour clash (Stroop) ---------- */
+  function stroop(el){
+    var C=[['RED','#d9534f'],['BLUE','#3b82c4'],['GREEN','#2e9e63'],['ORANGE','#e8920f']],score=0,miss=0,left=30,live=false,ink=0,best=store('stroop')||0;
+    el.innerHTML='<div class="stat">'+stat('Time','kt',30)+stat('Score','ks',0)+stat('Mistakes','km',0)+stat('Best','kb',best)+'</div><div class="big" id="kw">Ready?</div><div class="row" id="kc">'+C.map(function(c,i){return '<button class="btn ghost inkbtn" data-i="'+i+'">'+c[0]+'</button>'}).join('')+'</div><div class="row"><button class="btn" id="kg">Start</button></div><p class="sub">Tap the colour the word is printed in, not what it says.</p><div class="fb" id="kf"></div>';
+    function next(){var w=rnd(0,3);ink=rnd(0,3);var el2=$('#kw');el2.textContent=C[w][0];el2.style.color=C[ink][1]}
+    $('#kg').onclick=function(){clearAll();score=0;miss=0;left=30;live=true;$('#ks').textContent=0;$('#km').textContent=0;$('#kt').textContent=30;$('#kf').textContent='';next();
+      every(function(){left--;$('#kt').textContent=left;if(left<=0){clearAll();live=false;$('#kw').style.color='';$('#kw').textContent='Time. Score: '+score;$('#kg').textContent='Again';
+        if(score>+best){best=score;store('stroop',score);$('#kb').textContent=score;$('#kf').textContent='New best.';$('#kf').className='fb good'}}},1000)};
+    $('#kc').onclick=function(e){var b=e.target.closest('[data-i]');if(!b||!live)return;
+      if(+b.dataset.i===ink){score++;$('#ks').textContent=score}else{miss++;$('#km').textContent=miss}next()};
+  }
+
+  /* ---------- Focus timer ---------- */
+  function focus(el){
+    var P=[[25,5],[15,3],[50,10]],pi=0,phase='focus',end=0,done=+(store('focus')||0),h=null;
+    el.innerHTML='<p class="sub">Work with full attention for one block, then take a real break. Keep this tab open. A sound plays when time is up.</p><div class="row" id="fp"></div><div class="label" id="fl"></div><div class="big" id="ft">25:00</div><div class="row"><button class="btn" id="fg">Start focus</button></div><div class="stat">'+stat('Focus blocks done','fd',done)+'</div><div class="fb" id="fm"></div>';
+    function chips(){$('#fp').innerHTML=P.map(function(x,i){return '<button class="btn ghost" data-i="'+i+'" aria-pressed="'+(i===pi)+'">'+x[0]+' / '+x[1]+' min</button>'}).join('')}
+    function mins(){return phase==='focus'?P[pi][0]:P[pi][1]}
+    function show(){$('#fl').textContent=phase==='focus'?'Focus time':'Break time';$('#ft').textContent=mmss(mins()*60);$('#fg').textContent=phase==='focus'?'Start focus':'Start break'}
+    chips();show();
+    $('#fp').onclick=function(e){var b=e.target.closest('[data-i]');if(!b||end)return;pi=+b.dataset.i;chips();show()};
+    $('#fg').onclick=function(){
+      if(end){end=0;if(h)clearInterval(h);$('#fm').textContent='';show();return}
+      audio();end=Date.now()+mins()*60000;$('#fg').textContent='Cancel';$('#fm').textContent=phase==='focus'?'Stay on one thing. Phone face down.':'Stand up, stretch and drink some water.';
+      h=every(function(){var sec=(end-Date.now())/1000;$('#ft').textContent=mmss(sec);
+        if(sec<=0){clearInterval(h);end=0;beep(880,.4,.15);later(function(){beep(660,.4,.15)},300);
+          if(phase==='focus'){done++;store('focus',done);$('#fd').textContent=done;phase='break';$('#fm').textContent='Block complete. Take your break.'}
+          else{phase='focus';$('#fm').textContent='Break over. Ready for the next block?'}
+          show()}},500);
+    };
+  }
+
+  /* ---------- One good thing ---------- */
+  function gratitude(el){
+    var list=getJ('gratitude',[]);
+    el.innerHTML='<p class="sub">Writing down one good thing a day is a quick way to feel better. It stays on this device only.</p><label class="label" for="gt">What went well today?</label><textarea id="gt" rows="3" maxlength="200" placeholder="A good coffee, a kind message, a finished task..."></textarea><div class="row"><button class="btn" id="gs">Save</button><button class="btn ghost" id="gr">Show a random old one</button></div><div class="fb" id="gf"></div><div class="stat">'+stat('Saved','gn',list.length)+'</div><div class="lines" id="gl"></div>';
+    function draw(){$('#gn').textContent=list.length;$('#gl').innerHTML=list.length?'<div class="label" style="margin-bottom:6px">Latest</div>'+list.slice(0,5).map(function(x){return '<p>'+esc(x.t)+' <span class="sub">'+esc(x.d)+'</span></p>'}).join(''):''}
+    draw();
+    $('#gs').onclick=function(){var t=$('#gt').value.trim();if(!t){$('#gf').textContent='Write something first.';$('#gf').className='fb bad';return}
+      list.unshift({d:dkey(0),t:t});list=list.slice(0,50);setJ('gratitude',list);$('#gt').value='';$('#gf').textContent='Saved. That is one good thing.';$('#gf').className='fb good';draw()};
+    $('#gr').onclick=function(){if(!list.length){$('#gf').textContent='Nothing saved yet.';$('#gf').className='fb';return}var x=list[rnd(0,list.length-1)];$('#gf').textContent='Remember: '+x.t+' ('+x.d+')';$('#gf').className='fb accent'};
+  }
+
+  /* ---------- Silly name maker ---------- */
+  function names(el){
+    var KINDS=[['wizard','Wizard'],['pirate','Pirate'],['hero','Superhero'],['space','Space explorer']],kind='wizard',n=0;
+    var L={
+      wf:['Zorlan','Mirabel','Thistle','Grimble','Elowen','Bramwick','Quillon','Sorrel'],
+      we:['the Sleepy','the Unreasonably Wise','of the Lost Sock','the Caffeinated','Keeper of Snacks','the Slightly Damp','the Tired','Whisperer of Wi-Fi'],
+      pt:['Captain','Admiral','First Mate','Scallywag'],
+      pn:['Salty','One-Biscuit','Barnacle','Rusty','Soggy','Lucky'],
+      pe:['Pete','Pants','Beard','Boots','Bones','Belly'],
+      ha:['The Amazing','The Mighty','The Incredible','The Unstoppable'],
+      hn:['Napper','Snack Finder','Deadline Dodger','Meeting Survivor','Tea Whisperer','Charger Finder'],
+      st:['Commander','Pilot','Navigator'],
+      sn:['Nova','Comet','Orion','Pixel','Zephyr','Quasar'],
+      sp:['of Planet Biscuit','of the Coffee Nebula','of Mars (the cheap part)','of the Moon Base Canteen']
+    };
+    el.innerHTML='<p class="sub">Type your name (optional), pick a style, and get your new identity.</p><div class="row"><input type="text" id="nn" maxlength="20" placeholder="Your first name" aria-label="Your first name" autocomplete="off"></div><div class="row" id="nk"></div><div class="row"><button class="btn" id="ng">Make my name</button></div><div id="no"></div>';
+    function chips(){$('#nk').innerHTML=KINDS.map(function(k){return '<button class="btn ghost" data-k="'+k[0]+'" aria-pressed="'+(k[0]===kind)+'">'+k[1]+'</button>'}).join('')}
+    chips();
+    $('#nk').onclick=function(e){var b=e.target.closest('[data-k]');if(b){kind=b.dataset.k;n=0;chips()}};
+    function make(){
+      var nm=$('#nn').value.trim(),r=wrng(wseed(nm.toLowerCase()+kind+n)),pick=function(a){return a[Math.floor(r()*a.length)]},out;
+      if(kind==='wizard')out=(nm||pick(L.wf))+' '+pick(L.we);
+      else if(kind==='pirate')out=pick(L.pt)+' '+pick(L.pn)+' '+(nm||pick(L.pe));
+      else if(kind==='hero')out=pick(L.ha)+' '+pick(L.hn)+(nm?' ('+nm+')':'');
+      else out=pick(L.st)+' '+(nm||pick(L.sn))+' '+pick(L.sp);
+      $('#no').innerHTML='<div class="label">Your '+kind+' name</div><div class="big">'+esc(out)+'</div><div class="row"><button class="btn ghost" id="na">Another one</button></div>';
+      $('#na').onclick=function(){n++;make()};
+    }
+    $('#ng').onclick=function(){n=0;make()};
   }
 
   function decider(el){
