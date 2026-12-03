@@ -1,0 +1,576 @@
+<title>Wake Up Corner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: one narrow column. Header, a tab bar of five categories, then a grid of short activities; an activity opens in place under the tabs. */
+:root{
+  --bg:#f2f6f7; --surface:#ffffff; --fg:#142126; --muted:#5a6d74; --line:#d8e2e5;
+  --accent:#0b8f7d; --accent-fg:#ffffff; --warm:#e8920f; --good:#14804a; --bad:#c0392b;
+  --font-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --font-body:'DM Sans','Segoe UI',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1517; --surface:#162226; --fg:#e8f0f2; --muted:#93a8af; --line:#26373c;
+  --accent:#2fc9b2; --accent-fg:#06201b; --warm:#f5b14a; --good:#4cd58b; --bad:#ff7b6b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1517; --surface:#162226; --fg:#e8f0f2; --muted:#93a8af; --line:#26373c;
+  --accent:#2fc9b2; --accent-fg:#06201b; --warm:#f5b14a; --good:#4cd58b; --bad:#ff7b6b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font-body);
+  padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2{font-family:var(--font-display);margin:0;text-wrap:balance;line-height:1.1}
+h1{font-size:clamp(2rem,7vw,2.9rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:1.5rem;font-weight:800}
+p{margin:0}
+.sub{color:var(--muted)}
+.label{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
+.head{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:flex-end}
+.head > div{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);overflow-x:auto}
+.tab{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1.5px;padding:10px 14px;font-weight:700;color:var(--muted);white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.card{text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px;transition:transform .15s,border-color .15s}
+.card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.card b{font-family:var(--font-display);font-size:1.15rem}
+.card span{color:var(--muted);font-size:.9rem}
+.card .time{font-size:.75rem;font-weight:700;color:var(--accent);margin-top:6px}
+.stage{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.body{display:flex;flex-direction:column;gap:18px;min-width:0}
+.back{align-self:flex-start;background:none;border:0;color:var(--muted);font-weight:700;padding:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:10px;padding:11px 20px;font-weight:700}
+.btn.ghost{background:none;color:var(--fg);border:1.5px solid var(--line)}
+.btn.ghost[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+.big{font-family:var(--font-display);font-weight:800;font-size:clamp(1.8rem,8vw,3rem);line-height:1.15;text-wrap:balance}
+.mid{font-family:var(--font-display);font-weight:800;font-size:clamp(1.3rem,5vw,1.8rem);line-height:1.25;text-wrap:balance}
+.center{text-align:center;align-items:center}
+.stat{display:flex;gap:22px;flex-wrap:wrap}
+.stat div{display:flex;flex-direction:column}
+.stat b{font-family:var(--font-display);font-size:1.5rem;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s linear}
+input[type=text],input[type=number],textarea{font:inherit;background:var(--bg);color:var(--fg);border:1.5px solid var(--line);border-radius:10px;padding:11px 14px;width:100%;max-width:300px}
+textarea{max-width:none;resize:vertical}
+input[type=range]{accent-color:var(--accent);width:200px;max-width:100%}
+.fb{min-height:1.5em;font-weight:700}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.accent{color:var(--accent)}
+.pad{width:100%;min-height:220px;border-radius:16px;border:0;font-family:var(--font-display);font-weight:800;font-size:1.6rem;color:#fff;background:#6b7c83;user-select:none}
+.pad.wait{background:#c0392b}.pad.go{background:#14804a}
+.orb{width:170px;height:170px;border-radius:50%;background:var(--accent);opacity:.9;transform:scale(.6);display:grid;place-items:center;color:var(--accent-fg);font-weight:800;font-size:1.1rem;transition:transform 4s ease-in-out}
+.orb.in,.orb.hold-in{transform:scale(1)}
+.opt{display:flex;flex-direction:column;gap:8px}
+.opt button{text-align:left;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 14px;font-weight:500}
+.opt button.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 18%,var(--bg))}
+.opt button.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--bg))}
+.sq{display:grid;gap:8px;width:100%;max-width:360px;margin-inline:auto}
+.sq > button{aspect-ratio:1;border-radius:12px;border:0;font-family:var(--font-display);font-weight:800;font-size:1.8rem}
+.mem{grid-template-columns:repeat(4,1fr)}
+.mem button{background:var(--accent);color:transparent}
+.mem button.open{background:var(--bg);color:var(--fg);border:1.5px solid var(--line)}
+.mem button.done{background:var(--bg);color:var(--accent);border:1.5px solid var(--accent)}
+.sp-grid{grid-template-columns:1fr 1fr}
+.sp{opacity:.45;transition:opacity .1s}
+.sp.lit{opacity:1;outline:4px solid var(--fg)}
+.ttt{grid-template-columns:repeat(3,1fr)}
+.ttt button{background:var(--bg);border:1.5px solid var(--line);color:var(--fg)}
+.ttt button.o{color:var(--warm)}.ttt button.x{color:var(--accent)}
+.moles{grid-template-columns:repeat(3,1fr)}
+.moles button{background:var(--bg);border:1.5px solid var(--line);color:transparent}
+.moles button.up{background:var(--warm);color:#000;border-color:var(--warm)}
+.bub{grid-template-columns:repeat(8,1fr);gap:6px;max-width:460px}
+.bub button{border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--accent) 35%,#fff),var(--accent));transition:transform .1s,opacity .2s;padding:0}
+.bub button.popped{background:var(--line);transform:scale(.8);opacity:.6}
+.board{touch-action:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--line);padding:8px;border-radius:14px;width:100%;max-width:360px;margin-inline:auto}
+.t{aspect-ratio:1;border-radius:8px;display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:1.5rem;background:var(--bg)}
+canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid var(--line);max-width:100%;touch-action:none}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px;margin-inline:auto}
+.dpad button{height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:800}
+.type{font:500 1.15rem/1.8 var(--font-body);background:var(--bg);border-radius:12px;padding:14px;border:1.5px solid var(--line)}
+.type .ok{color:var(--good)}.type .bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 20%,transparent)}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
+.sw[aria-pressed="true"]{outline:3px solid var(--fg);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.orb,.card,.sp,.bub button{transition:none}}
+</style>
+
+<main>
+  <header class="head">
+    <div>
+      <span class="label">Two-minute breaks</span>
+      <h1>Wake Up Corner</h1>
+      <p class="sub">Sleepy, lazy or bored? Pick a tab, or let the page choose.</p>
+    </div>
+    <button class="btn" id="surprise">Surprise me</button>
+  </header>
+
+  <nav class="tabs" role="tablist" id="tabs" aria-label="Activity types"></nav>
+
+  <div id="home" style="display:flex;flex-direction:column;gap:16px">
+    <p class="sub" id="tabdesc"></p>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <section class="stage" id="stage" hidden aria-live="polite"></section>
+</main>
+
+<script>
+(function(){
+  var $ = function(s,r){return (r||document).querySelector(s)};
+  function store(k,v){try{if(v===undefined)return localStorage.getItem('wuc-'+k);localStorage.setItem('wuc-'+k,v)}catch(e){return null}}
+  function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+  function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=rnd(0,i),t=a[i];a[i]=a[j];a[j]=t}return a}
+  function stat(l,id,v){return '<div><span class="label">'+l+'</span><b id="'+id+'">'+v+'</b></div>'}
+  function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+  function mmss(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+
+  var timers=[], cleanup=null, ac=null;
+  function later(fn,ms){var t=setTimeout(fn,ms);timers.push(t);return t}
+  function every(fn,ms){var t=setInterval(fn,ms);timers.push(t);return t}
+  function clearAll(){timers.forEach(function(t){clearTimeout(t);clearInterval(t)});timers=[];if(cleanup){cleanup();cleanup=null}}
+  function audio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+  function beep(f,d,v,type){var c=audio();if(!c)return;try{var o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=v||.08;o.connect(g);g.connect(c.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d);o.stop(c.currentTime+d)}catch(e){}}
+
+  var TABS=[
+    ['move','Move','Get the blood flowing. Standing up beats any coffee.'],
+    ['brain','Brain','Quick mental workouts to wake your head up.'],
+    ['games','Games','Short rounds you can finish between tasks.'],
+    ['chill','Chill','Slow down, breathe, and reset.'],
+    ['fun','Fun','Silly, random, and good for a smile.']
+  ];
+  var ACTS=[
+    {id:'stretch',tab:'move',name:'Desk stretch',desc:'Six moves at your chair, 30 seconds each.',time:'3 min',run:function(e){timerSteps(e,'Six quick moves',[['Neck tilt','Drop your right ear toward your shoulder. Switch sides halfway.',30],['Shoulder rolls','Roll both shoulders slowly back, big circles.',30],['Seated twist','Hold the chair back and twist gently to the right, then left.',30],['Wrist and finger stretch','Arm out, palm up, pull the fingers back. Then palm down.',30],['Stand and reach','Stand up, reach both arms to the ceiling, and rise on your toes.',30],['Forward fold','Stand, let your head and arms hang loose. Bend your knees if you need to.',30]],'Drink some water before you sit back down.')}},
+    {id:'circuit',tab:'move',name:'Quick circuit',desc:'Five bursts that raise your heart rate.',time:'3 min',run:function(e){timerSteps(e,'Five bursts, 30 seconds each',[['Jumping jacks','Arms and legs wide, steady pace.',30],['March in place','Lift your knees high and swing your arms.',30],['Squats','Sit back like there is a chair behind you.',30],['Desk push-ups','Hands on the desk edge, body straight, lower and push.',30],['High knees','Run on the spot, knees to hip height.',30]],'Heart rate up. Shake out your arms and legs.')}},
+    {id:'eyes',tab:'move',name:'Eye rest',desc:'The 20-20-20 reset for tired screen eyes.',time:'1 min',run:function(e){timerSteps(e,'Three steps for your eyes',[['Look far away','Find something at least 6 metres (20 feet) away and focus on it.',20],['Blink slowly','Close your eyes tightly for 2 seconds, open, repeat.',20],['Palm warmth','Rub your palms together and rest them over closed eyes.',20]],'Eyes rested. Do this every 20 minutes.')}},
+    {id:'dare',tab:'move',name:'Micro-dares',desc:'Tiny things to do right now.',time:'30 sec',run:dare},
+    {id:'nap',tab:'move',name:'Power nap timer',desc:'A short nap with an alarm. Keep this tab open.',time:'10-20 min',run:nap},
+
+    {id:'math',tab:'brain',name:'Math sprint',desc:'Solve as many sums as you can in 45 seconds.',time:'1 min',run:math},
+    {id:'scramble',tab:'brain',name:'Word scramble',desc:'Unscramble everyday words with a hint.',time:'2 min',run:scramble},
+    {id:'quiz',tab:'brain',name:'Quick quiz',desc:'Ten general knowledge questions.',time:'2 min',run:quiz},
+    {id:'memory',tab:'brain',name:'Memory match',desc:'Flip cards and find all eight pairs.',time:'2 min',run:memory},
+    {id:'simon',tab:'brain',name:'Pattern memory',desc:'Watch the colours, then repeat the pattern.',time:'2 min',run:simon},
+    {id:'typing',tab:'brain',name:'Typing test',desc:'Type a sentence and see your speed.',time:'1 min',run:typing},
+    {id:'riddle',tab:'brain',name:'Riddles',desc:'Think first, then reveal the answer.',time:'2 min',run:function(e){deck(e,RIDDLES,{label:'Riddle',reveal:'Show answer'})}},
+
+    {id:'reaction',tab:'games',name:'Reaction test',desc:'Tap the moment the pad turns green.',time:'1 min',run:reaction},
+    {id:'ttt',tab:'games',name:'Tic-tac-toe',desc:'You are X. Play the computer.',time:'1 min',run:ttt},
+    {id:'whack',tab:'games',name:'Whack-a-mole',desc:'Tap the orange squares in 30 seconds.',time:'1 min',run:whack},
+    {id:'snake',tab:'games',name:'Snake',desc:'Eat, grow, and do not hit the walls.',time:'3 min',run:snake},
+    {id:'g2048',tab:'games',name:'2048',desc:'Slide and merge tiles. Arrows or swipe.',time:'5 min',run:g2048},
+
+    {id:'breathe',tab:'chill',name:'Box breathing',desc:'In, hold, out, hold. Four seconds each.',time:'2 min',run:breathe},
+    {id:'bubbles',tab:'chill',name:'Bubble wrap',desc:'Pop every bubble. Nothing else to do.',time:'2 min',run:bubbles},
+    {id:'doodle',tab:'chill',name:'Doodle pad',desc:'Draw anything with finger or mouse.',time:'any',run:doodle},
+    {id:'noise',tab:'chill',name:'Calm sounds',desc:'Rain, brown, pink and white noise.',time:'any',run:noise},
+
+    {id:'wyr',tab:'fun',name:'Would you rather',desc:'Tough choices, no right answer.',time:'1 min',run:function(e){deck(e,WYR,{label:'Would you rather'})}},
+    {id:'joke',tab:'fun',name:'Bad jokes',desc:'Groan-worthy one-liners.',time:'1 min',run:function(e){deck(e,JOKES,{label:'Joke',reveal:'Punchline'})}},
+    {id:'facts',tab:'fun',name:'Odd facts',desc:'Things you can repeat at lunch.',time:'1 min',run:function(e){deck(e,FACTS,{label:'Did you know'})}},
+    {id:'twister',tab:'fun',name:'Tongue twisters',desc:'Say each one three times, fast.',time:'1 min',run:function(e){deck(e,TWISTERS,{label:'Say it three times fast'})}},
+    {id:'decider',tab:'fun',name:'Decider',desc:'Coin, dice, or pick from your own list.',time:'30 sec',run:decider}
+  ];
+
+  var RIDDLES=[['What has hands but cannot clap?','A clock'],['What gets wetter the more it dries?','A towel'],['What has keys but cannot open a lock?','A piano (or a keyboard)'],['The more you take, the more you leave behind. What am I?','Footsteps'],['What can you catch but not throw?','A cold'],['What has a head and a tail but no body?','A coin'],['What goes up but never comes down?','Your age'],['What has many teeth but cannot bite?','A comb'],['I am tall when young and short when old. What am I?','A candle'],['What runs but never walks?','Water, or a river'],['What building has the most stories?','A library'],['What can fill a room but takes up no space?','Light']];
+  var JOKES=[['Why did the developer go broke?','He used up all his cache.'],['Why do programmers prefer dark mode?','Because light attracts bugs.'],['What do you call a sleeping dinosaur?','A dino-snore.'],['Why did the scarecrow win an award?','He was outstanding in his field.'],['What do you call fake spaghetti?','An impasta.'],['Why can\'t you trust stairs?','They are always up to something.'],['Why did the coffee file a police report?','It got mugged.'],['What did the ocean say to the beach?','Nothing, it just waved.'],['Why was the math book sad?','It had too many problems.'],['I told my computer I needed a break.','It said no problem and went to sleep.']];
+  var FACTS=[['Honey never spoils. Archaeologists have found edible honey in 3,000-year-old tombs.'],['Octopuses have three hearts and blue blood.'],['Bananas are berries, but strawberries are not.'],['A day on Venus is longer than a year on Venus.'],['Wombats produce cube-shaped droppings.'],['Sharks are older than trees. They have been around for over 400 million years.'],['A lightning bolt is several times hotter than the surface of the sun.'],['Crows can recognise individual human faces and remember them.'],['A group of flamingos is called a flamboyance.'],['The Eiffel Tower can grow about 15 cm taller in summer as the iron expands in the heat.'],['Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid.'],['Your brain uses about 20 percent of your body\'s energy while making up about 2 percent of its weight.']];
+  var WYR=[['Would you rather always be 10 minutes late, or always be 20 minutes early?'],['Would you rather lose your phone for a week, or lose your wallet for a day?'],['Would you rather be able to fly, or be invisible?'],['Would you rather have unlimited free coffee, or unlimited free lunch?'],['Would you rather never sleep, or sleep all the time?'],['Would you rather live by the sea, or in the mountains?'],['Would you rather only whisper, or only shout?'],['Would you rather eat the same meal every day, or never eat the same meal twice?'],['Would you rather travel to the past, or to the future?'],['Would you rather have a rewind button, or a pause button for your life?']];
+  var TWISTERS=[['She sells seashells by the seashore.'],['Peter Piper picked a peck of pickled peppers.'],['Red lorry, yellow lorry, red lorry, yellow lorry.'],['How can a clam cram in a clean cream can?'],['Unique New York, you know you need unique New York.'],['Fresh French fried fly fritters.'],['Six slippery snails slid slowly seaward.'],['Betty Botter bought some butter, but she said the butter\'s bitter.']];
+
+  /* ---------- shell: tabs, grid, routing ---------- */
+  var curTab=store('tab')||'move';
+  function renderTabs(){
+    $('#tabs').innerHTML=TABS.map(function(t){return '<button class="tab" role="tab" data-t="'+t[0]+'" aria-selected="'+(t[0]===curTab)+'">'+t[1]+'</button>'}).join('');
+  }
+  function renderGrid(){
+    var t=TABS.filter(function(x){return x[0]===curTab})[0];
+    $('#tabdesc').textContent=t[2];
+    $('#grid').innerHTML=ACTS.filter(function(a){return a.tab===curTab}).map(function(a){
+      return '<button class="card" data-a="'+a.id+'"><b>'+a.name+'</b><span>'+a.desc+'</span><span class="time">'+a.time+'</span></button>'}).join('');
+  }
+  $('#tabs').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(b){if(location.hash.slice(1)===b.dataset.t)show();else location.hash=b.dataset.t}});
+  $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(b)location.hash=b.dataset.a});
+  $('#surprise').onclick=function(){location.hash=ACTS[rnd(0,ACTS.length-1)].id};
+
+  function show(){
+    clearAll();
+    var h=location.hash.slice(1),act=ACTS.filter(function(a){return a.id===h})[0],st=$('#stage');
+    var tab=TABS.filter(function(t){return t[0]===h})[0];
+    if(act)curTab=act.tab;else if(tab)curTab=tab[0];
+    store('tab',curTab);renderTabs();
+    if(!act){st.hidden=true;$('#home').hidden=false;renderGrid();return}
+    $('#home').hidden=true;st.hidden=false;
+    st.innerHTML='<button class="back" id="back">&larr; Back to '+TABS.filter(function(t){return t[0]===act.tab})[0][1]+'</button><h2>'+act.name+'</h2><div class="body" id="body"></div>';
+    $('#back').onclick=function(){location.hash=act.tab};
+    act.run($('#body'));
+  }
+  window.addEventListener('hashchange',function(){show();window.scrollTo(0,0)});
+
+  /* ---------- generic: step timer ---------- */
+  function timerSteps(el,intro,moves,doneText){
+    var i=-1,left=0,running=false;
+    el.innerHTML='<div class="label" id="sc">Ready</div><div class="big" id="sn">'+intro+'</div><p class="sub" id="sd">Press start. The timer moves on by itself.</p><div class="bar"><i id="sb"></i></div><div class="row"><button class="btn" id="go">Start</button><button class="btn ghost" id="skip">Skip</button></div>';
+    function load(n){
+      i=n;
+      if(i>=moves.length){running=false;$('#sc').textContent='Done';$('#sn').textContent='Nice work.';$('#sd').textContent=doneText;$('#sb').style.width='100%';$('#go').textContent='Again';i=-1;return}
+      left=moves[i][2];$('#sc').textContent='Step '+(i+1)+' of '+moves.length+' - '+left+' sec';$('#sn').textContent=moves[i][0];$('#sd').textContent=moves[i][1];$('#sb').style.width='0';
+    }
+    every(function(){if(!running)return;left--;$('#sb').style.width=((moves[i][2]-left)/moves[i][2]*100)+'%';if(left<=0){beep(660,.15,.05);load(i+1)}},1000);
+    $('#go').onclick=function(){if(i===-1){load(0);running=true;$('#go').textContent='Pause'}else{running=!running;$('#go').textContent=running?'Pause':'Resume'}};
+    $('#skip').onclick=function(){if(i>-1)load(i+1)};
+  }
+
+  /* ---------- generic: card deck ---------- */
+  function deck(el,items,o){
+    var order=shuffle(items),i=0;
+    el.innerHTML='<div class="label" id="dl"></div><div class="big" id="dq"></div><div class="mid accent" id="da" hidden></div><div class="row">'+(o.reveal?'<button class="btn" id="dv">'+o.reveal+'</button>':'')+'<button class="btn'+(o.reveal?' ghost':'')+'" id="dn">Next</button></div>';
+    function load(){$('#dl').textContent=o.label+' '+(i+1)+' of '+order.length;$('#dq').textContent=order[i][0];if(o.reveal){$('#da').textContent=order[i][1];$('#da').hidden=true}}
+    if(o.reveal)$('#dv').onclick=function(){$('#da').hidden=false};
+    $('#dn').onclick=function(){i=(i+1)%order.length;load()};
+    load();
+  }
+
+  /* ---------- Move ---------- */
+  function dare(el){
+    var D=['Drink a full glass of water.','Stand up and look out of a window for 20 seconds.','Do 10 slow squats.','Roll your shoulders back 10 times.','Splash cold water on your face.','Walk to the farthest toilet or kitchen.','Sit up straight and unclench your jaw.','Text someone a thank you.','Tidy one thing on your desk.','Do 5 push-ups against the desk.','Step outside for two minutes of daylight.','Write down the one thing you will finish today.','Eat a piece of fruit.','Stand on one leg for 30 seconds, then switch.'];
+    var order=shuffle(D),i=0,done=+(store('dares')||0);
+    el.innerHTML='<div class="label">Do this now</div><div class="big" id="dq"></div><div class="row"><button class="btn" id="dd">Done</button><button class="btn ghost" id="dn">Another</button></div><div class="stat">'+stat('Dares done, all time','dc',done)+'</div>';
+    function load(){$('#dq').textContent=order[i]}
+    $('#dd').onclick=function(){done++;store('dares',done);$('#dc').textContent=done;i=(i+1)%order.length;load()};
+    $('#dn').onclick=function(){i=(i+1)%order.length;load()};
+    load();
+  }
+
+  function nap(el){
+    var end=0,alarm=false,mins=20;
+    el.innerHTML='<p class="sub">Pick a length, start, and close your eyes. A sound plays at the end. Keep this tab open and your volume up.</p><div class="row" id="np"></div><div class="big" id="nt">20:00</div><div class="row"><button class="btn" id="ns">Start nap</button><button class="btn ghost" id="nx" hidden>Stop alarm</button></div>';
+    function chips(){$('#np').innerHTML=[10,15,20].map(function(m){return '<button class="btn ghost" data-m="'+m+'" aria-pressed="'+(m===mins)+'">'+m+' min</button>'}).join('')}
+    chips();
+    $('#np').onclick=function(e){var b=e.target.closest('[data-m]');if(!b||end)return;mins=+b.dataset.m;$('#nt').textContent=mmss(mins*60);chips()};
+    function ring(){alarm=true;$('#nx').hidden=false;var n=0;var h=every(function(){beep(880,.4,.15);later(function(){beep(660,.4,.15)},250);if(++n>12||!alarm){clearInterval(h)}},1200)}
+    $('#ns').onclick=function(){
+      if(end){end=0;$('#ns').textContent='Start nap';$('#nt').textContent=mmss(mins*60);return}
+      audio();end=Date.now()+mins*60000;$('#ns').textContent='Cancel';
+      var h=every(function(){if(!end){clearInterval(h);return}var s=(end-Date.now())/1000;$('#nt').textContent=mmss(s);if(s<=0){clearInterval(h);end=0;$('#nt').textContent='Wake up';$('#ns').textContent='Start nap';ring()}},500);
+    };
+    $('#nx').onclick=function(){alarm=false;$('#nx').hidden=true;$('#nt').textContent=mmss(mins*60)};
+  }
+
+  /* ---------- Brain ---------- */
+  function math(el){
+    var score=0,left=45,q,live=false,best=store('math')||0;
+    el.innerHTML='<div class="stat">'+stat('Time','mt',45)+stat('Score','ms',0)+stat('Best','mb',best)+'</div><div class="big" id="mq">Ready?</div><div class="row"><input type="number" id="ma" inputmode="numeric" aria-label="Your answer" disabled><button class="btn" id="mg">Start</button></div><div class="fb" id="mf"></div>';
+    function next(){
+      var t=rnd(0,2),a=rnd(3,20+score*2),b=rnd(2,12);
+      if(t===0)q=[a+' + '+b,a+b];else if(t===1){if(b>a){var x=a;a=b;b=x}q=[a+' - '+b,a-b]}else{a=rnd(2,12);q=[a+' &times; '+b,a*b]}
+      $('#mq').innerHTML=q[0];$('#ma').value='';
+    }
+    function end(){live=false;$('#ma').disabled=true;$('#mq').textContent='Time. Score: '+score;$('#mg').textContent='Again';
+      if(score>+best){best=score;store('math',score);$('#mb').textContent=score;$('#mf').textContent='New best.';$('#mf').className='fb good'}}
+    $('#mg').onclick=function(){clearAll();score=0;left=45;live=true;$('#ms').textContent=0;$('#mt').textContent=45;$('#mf').textContent='';$('#ma').disabled=false;$('#ma').focus();next();
+      every(function(){left--;$('#mt').textContent=left;if(left<=0){clearAll();end()}},1000)};
+    $('#ma').addEventListener('keydown',function(e){
+      if(e.key!=='Enter'||!live||this.value==='')return;
+      if(+this.value===q[1]){score++;$('#ms').textContent=score;$('#mf').textContent='';next()}
+      else{$('#mf').textContent='Not quite. Try again.';$('#mf').className='fb bad';this.select()}});
+  }
+
+  function scramble(el){
+    var W=[['coffee','What you probably want right now'],['pillow','Soft thing under your head'],['window','Glass you look through'],['sunrise','Start of the day, outdoors'],['keyboard','You are using one'],['blanket','Warm cover'],['journey','A long trip'],['monitor','Screen on your desk'],['lemonade','Sour and sweet drink'],['rainbow','After the storm'],['network','Connected computers'],['mountain','Taller than a hill'],['bicycle','Two wheels, pedals'],['stretch','Lengthen your muscles'],['chicken','Farm bird']];
+    var order=shuffle(W),idx=-1,streak=0,word;
+    el.innerHTML='<div class="stat">'+stat('Streak','sk',0)+'</div><div class="big" id="sw" style="letter-spacing:.12em;text-transform:uppercase"></div><p class="sub" id="sh"></p><div class="row"><input type="text" id="si" autocomplete="off" aria-label="Your guess"><button class="btn" id="sg">Check</button><button class="btn ghost" id="ss">Skip</button></div><div class="fb" id="sf"></div>';
+    function next(){
+      idx=(idx+1)%order.length;word=order[idx][0];
+      var s;do{s=shuffle(word.split('')).join('')}while(s===word);
+      $('#sw').textContent=s;$('#sh').textContent='Hint: '+order[idx][1];$('#si').value='';$('#si').focus();
+    }
+    function check(){
+      var v=$('#si').value.trim().toLowerCase();if(!v)return;
+      if(v===word){streak++;$('#sk').textContent=streak;$('#sf').textContent='Correct.';$('#sf').className='fb good';next()}
+      else{streak=0;$('#sk').textContent=0;$('#sf').textContent='Not that one. Try again.';$('#sf').className='fb bad'}
+    }
+    $('#sg').onclick=check;
+    $('#si').addEventListener('keydown',function(e){if(e.key==='Enter')check()});
+    $('#ss').onclick=function(){$('#sf').textContent='It was "'+word+'".';$('#sf').className='fb';streak=0;$('#sk').textContent=0;next()};
+    next();
+  }
+
+  function quiz(el){
+    var Q=[['Which planet is the largest in our solar system?','Jupiter',['Saturn','Neptune','Mars']],['What is the chemical symbol for gold?','Au',['Ag','Gd','Go']],['What is the capital of Australia?','Canberra',['Sydney','Melbourne','Perth']],['What is the hardest natural substance?','Diamond',['Quartz','Granite','Steel']],['Which ocean is the largest?','Pacific',['Atlantic','Indian','Arctic']],['Who painted the Mona Lisa?','Leonardo da Vinci',['Michelangelo','Raphael','Van Gogh']],['What is the smallest prime number?','2',['0','1','3']],['How many bones are in an adult human body?','206',['106','306','412']],['What is the fastest land animal?','Cheetah',['Lion','Greyhound','Horse']],['Which gas do plants take in from the air?','Carbon dioxide',['Oxygen','Nitrogen','Helium']],['What is the square root of 144?','12',['14','11','16']],['How many continents are there?','7',['5','6','8']]];
+    var qs,i,score,locked,best=store('quiz')||0;
+    function start(){qs=shuffle(Q).slice(0,10);i=0;score=0;load()}
+    function load(){
+      locked=false;var q=qs[i],opts=shuffle([q[1]].concat(q[2]));
+      el.innerHTML='<div class="stat">'+stat('Question','qn',(i+1)+' / 10')+stat('Score','qs',score)+stat('Best','qb',best)+'</div><div class="mid">'+q[0]+'</div><div class="opt" id="qo">'+opts.map(function(o){return '<button data-o="'+o+'">'+o+'</button>'}).join('')+'</div><div class="row"><button class="btn" id="qx" hidden>Next</button></div>';
+      $('#qo').onclick=function(e){
+        var b=e.target.closest('[data-o]');if(!b||locked)return;locked=true;
+        var ok=b.dataset.o===q[1];if(ok){score++;b.className='ok'}else{b.className='no';[].forEach.call($('#qo').children,function(c){if(c.dataset.o===q[1])c.className='ok'})}
+        $('#qs').textContent=score;$('#qx').hidden=false;$('#qx').textContent=i===9?'See result':'Next';$('#qx').focus();
+      };
+      $('#qx').onclick=function(){if(i===9)finish();else{i++;load()}};
+    }
+    function finish(){
+      var nb=score>+best;if(nb){best=score;store('quiz',score)}
+      el.innerHTML='<div class="label">Result</div><div class="big">'+score+' out of 10</div><p class="'+(nb?'good':'sub')+'">'+(nb?'New best score.':'Best so far: '+best+'.')+'</p><div class="row"><button class="btn" id="qa">Play again</button></div>';
+      $('#qa').onclick=start;
+    }
+    start();
+  }
+
+  function memory(el){
+    var S=['★','●','▲','■','◆','♥','♣','♠'],cards,open=[],matched=0,moves=0,lock=false,best=store('mem')||0;
+    el.innerHTML='<div class="stat">'+stat('Moves','mm',0)+stat('Pairs','mp','0 / 8')+stat('Best (fewest)','mbst',best||'-')+'</div><div class="sq mem" id="mg"></div><div class="row"><button class="btn ghost" id="mr">New game</button></div><div class="fb" id="mf"></div>';
+    function setup(){
+      cards=shuffle(S.concat(S));open=[];matched=0;moves=0;lock=false;$('#mm').textContent=0;$('#mp').textContent='0 / 8';$('#mf').textContent='';
+      $('#mg').innerHTML=cards.map(function(c,k){return '<button data-k="'+k+'" aria-label="Card">?</button>'}).join('');
+    }
+    $('#mg').onclick=function(e){
+      var b=e.target.closest('[data-k]');if(!b||lock||b.className)return;
+      var k=+b.dataset.k;b.className='open';b.textContent=cards[k];open.push(b);
+      if(open.length===2){
+        moves++;$('#mm').textContent=moves;
+        var a=open[0],c=open[1];
+        if(cards[+a.dataset.k]===cards[+c.dataset.k]){a.className=c.className='done';open=[];matched++;$('#mp').textContent=matched+' / 8';
+          if(matched===8){$('#mf').textContent='Done in '+moves+' moves.';$('#mf').className='fb good';if(!best||moves<+best){best=moves;store('mem',moves);$('#mbst').textContent=moves}}}
+        else{lock=true;later(function(){a.className=c.className='';a.textContent=c.textContent='?';open=[];lock=false},800)}
+      }
+    };
+    $('#mr').onclick=setup;setup();
+  }
+
+  function simon(el){
+    var C=['#1fa88f','#e8920f','#d9534f','#3b82c4'],F=[262,330,392,523],seq=[],pos=0,ok=false,best=store('simon')||0;
+    el.innerHTML='<div class="stat">'+stat('Level','sl',0)+stat('Best','sb',best)+'</div><div class="sq sp-grid" id="sg">'+C.map(function(c,k){return '<button class="sp" data-k="'+k+'" style="background:'+c+'" aria-label="Pad '+(k+1)+'"></button>'}).join('')+'</div><div class="row"><button class="btn" id="ss">Start</button></div><div class="fb" id="sf">Press start and watch the pattern.</div>';
+    var pads=el.querySelectorAll('.sp');
+    function flash(n){pads[n].classList.add('lit');beep(F[n],.3,.1);later(function(){pads[n].classList.remove('lit')},320)}
+    function play(i){
+      if(i>=seq.length){ok=true;pos=0;$('#sf').textContent='Your turn.';return}
+      flash(seq[i]);later(function(){play(i+1)},600);
+    }
+    function round(){ok=false;$('#sl').textContent=seq.length;$('#sf').textContent='Watch...';$('#sf').className='fb';later(function(){play(0)},500)}
+    $('#ss').onclick=function(){clearAll();seq=[rnd(0,3)];$('#ss').textContent='Restart';round()};
+    $('#sg').onclick=function(e){
+      var b=e.target.closest('[data-k]');if(!b||!ok)return;var n=+b.dataset.k;flash(n);
+      if(n!==seq[pos]){ok=false;var sc=seq.length-1;$('#sf').textContent='Wrong pad. You reached level '+sc+'.';$('#sf').className='fb bad';
+        if(sc>+best){best=sc;store('simon',sc);$('#sb').textContent=sc}return}
+      pos++;
+      if(pos===seq.length){ok=false;seq.push(rnd(0,3));later(round,700)}
+    };
+  }
+
+  function typing(el){
+    var T=['The quick brown fox jumps over the lazy dog while the sun rises over the quiet hills.','A short break now can save an hour of tired work later, so stand up and stretch your legs.','Small habits repeated every day add up to big changes, one tiny step at a time.','Good ideas often arrive when you are walking, so leave your desk for a few minutes.'];
+    var target,t0=0,done=false,best=store('wpm')||0;
+    el.innerHTML='<div class="stat">'+stat('Speed','tw','0 wpm')+stat('Accuracy','ta','-')+stat('Best','tb',best?best+' wpm':'-')+'</div><div class="type" id="tt"></div><textarea id="ti" rows="3" placeholder="Start typing here. The timer starts on your first key." autocomplete="off" spellcheck="false" aria-label="Type the sentence"></textarea><div class="row"><button class="btn ghost" id="tn">New sentence</button></div>';
+    function load(){target=T[rnd(0,T.length-1)];t0=0;done=false;$('#ti').value='';$('#ti').disabled=false;$('#tt').innerHTML=target.split('').map(function(c){return '<span>'+c+'</span>'}).join('');$('#tw').textContent='0 wpm';$('#ta').textContent='-'}
+    $('#ti').addEventListener('input',function(){
+      if(done)return;var v=this.value;if(!t0&&v)t0=Date.now();
+      var sp=$('#tt').children,good=0;
+      for(var i=0;i<sp.length;i++){
+        if(i<v.length){var ok=v[i]===target[i];sp[i].className=ok?'ok':'bad';if(ok)good++}else sp[i].className='';
+      }
+      var mins=Math.max((Date.now()-t0)/60000,.0003),wpm=Math.round((v.length/5)/mins);
+      $('#tw').textContent=wpm+' wpm';$('#ta').textContent=Math.round(good/Math.max(v.length,1)*100)+'%';
+      if(v.length>=target.length){done=true;this.disabled=true;if(wpm>+best){best=wpm;store('wpm',wpm);$('#tb').textContent=wpm+' wpm'}}
+    });
+    $('#tn').onclick=load;load();
+  }
+
+  /* ---------- Games ---------- */
+  function reaction(el){
+    var best=store('react'),state='idle',t0=0,tm;
+    el.innerHTML='<button class="pad" id="pad">Tap to start</button><div class="stat">'+stat('Last','last','-')+stat('Best','best',best?best+' ms':'-')+'</div><p class="sub">Under 250 ms is sharp. Tired brains usually land near 350 to 450.</p>';
+    var pad=$('#pad');
+    pad.onclick=function(){
+      if(state==='idle'){state='wait';pad.className='pad wait';pad.textContent='Wait for green...';tm=later(function(){state='go';pad.className='pad go';pad.textContent='TAP NOW';t0=performance.now()},rnd(1500,4000))}
+      else if(state==='wait'){clearTimeout(tm);state='idle';pad.className='pad';pad.textContent='Too soon. Tap to try again'}
+      else if(state==='go'){var ms=Math.round(performance.now()-t0);state='idle';pad.className='pad';pad.textContent=ms+' ms. Tap to go again';$('#last').textContent=ms+' ms';
+        if(!best||ms<+best){best=ms;store('react',ms);$('#best').textContent=ms+' ms'}}
+    };
+  }
+
+  function ttt(el){
+    var L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]],b,over,hard=true,rec=[0,0,0];
+    function win(b){for(var i=0;i<8;i++){var l=L[i];if(b[l[0]]&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return b[l[0]]}return b.indexOf('')<0?'D':null}
+    function mm(b,t){var w=win(b);if(w==='O')return 1;if(w==='X')return -1;if(w==='D')return 0;var best=t==='O'?-2:2;
+      for(var i=0;i<9;i++)if(!b[i]){b[i]=t;var v=mm(b,t==='O'?'X':'O');b[i]='';best=t==='O'?Math.max(best,v):Math.min(best,v)}return best}
+    function cpu(){
+      var em=[];for(var i=0;i<9;i++)if(!b[i])em.push(i);
+      if(!hard&&Math.random()<.6)return em[rnd(0,em.length-1)];
+      var bs=-2,mv=[];em.forEach(function(i){b[i]='O';var v=mm(b,'X');b[i]='';if(v>bs){bs=v;mv=[i]}else if(v===bs)mv.push(i)});return mv[rnd(0,mv.length-1)];
+    }
+    el.innerHTML='<div class="stat">'+stat('Wins','tw',0)+stat('Draws','td',0)+stat('Losses','tl',0)+'</div><div class="sq ttt" id="tg"></div><div class="row"><button class="btn ghost" id="te" aria-pressed="false">Easy mode</button><button class="btn" id="tn">New game</button></div><div class="fb" id="tf"></div>';
+    function draw(){$('#tg').innerHTML=b.map(function(v,i){return '<button data-i="'+i+'" class="'+v.toLowerCase()+'" aria-label="Square '+(i+1)+'">'+v+'</button>'}).join('')}
+    function end(w){over=true;if(w==='X'){rec[0]++;$('#tf').textContent='You win.';$('#tf').className='fb good'}else if(w==='O'){rec[2]++;$('#tf').textContent='Computer wins.';$('#tf').className='fb bad'}else{rec[1]++;$('#tf').textContent='Draw.';$('#tf').className='fb'}
+      $('#tw').textContent=rec[0];$('#td').textContent=rec[1];$('#tl').textContent=rec[2]}
+    function reset(){b=['','','','','','','','',''];over=false;$('#tf').textContent='Your move.';$('#tf').className='fb';draw()}
+    $('#tg').onclick=function(e){
+      var s=e.target.closest('[data-i]');if(!s||over)return;var i=+s.dataset.i;if(b[i])return;
+      b[i]='X';var w=win(b);if(w){draw();end(w);return}
+      b[cpu()]='O';draw();w=win(b);if(w)end(w);
+    };
+    $('#te').onclick=function(){hard=!hard;this.setAttribute('aria-pressed',!hard);reset()};
+    $('#tn').onclick=reset;reset();
+  }
+
+  function whack(el){
+    var score=0,left=30,cur=-1,live=false,best=store('whack')||0;
+    el.innerHTML='<div class="stat">'+stat('Time','wt',30)+stat('Score','ws',0)+stat('Best','wb',best)+'</div><div class="sq moles" id="wg">'+[0,1,2,3,4,5,6,7,8].map(function(i){return '<button data-i="'+i+'" aria-label="Hole '+(i+1)+'">&bull;</button>'}).join('')+'</div><div class="row"><button class="btn" id="wgo">Start</button></div><div class="fb" id="wf"></div>';
+    var cells=el.querySelectorAll('#wg button');
+    function spawn(){if(cur>-1)cells[cur].className='';var n;do{n=rnd(0,8)}while(n===cur);cur=n;cells[n].className='up'}
+    $('#wgo').onclick=function(){clearAll();score=0;left=30;live=true;cur=-1;$('#ws').textContent=0;$('#wt').textContent=30;$('#wf').textContent='';spawn();
+      every(spawn,750);
+      every(function(){left--;$('#wt').textContent=left;if(left<=0){clearAll();live=false;if(cur>-1)cells[cur].className='';cur=-1;$('#wgo').textContent='Again';$('#wf').textContent='Final score: '+score;
+        if(score>+best){best=score;store('whack',score);$('#wb').textContent=score;$('#wf').className='fb good'}}},1000)};
+    $('#wg').onclick=function(e){var b=e.target.closest('[data-i]');if(!b||!live)return;if(+b.dataset.i===cur){score++;$('#ws').textContent=score;b.className='';cur=-1}};
+  }
+
+  function snake(el){
+    var C=20,S=18,s,dir,nd,food,score,alive=false,h,best=store('snake')||0;
+    el.innerHTML='<div class="stat">'+stat('Score','ns',0)+stat('Best','nb',best)+'</div><canvas id="cv" width="'+C*S+'" height="'+C*S+'" style="width:100%;max-width:360px;height:auto;margin-inline:auto"></canvas><div class="dpad"><span></span><button data-d="0,-1" aria-label="Up">&#9650;</button><span></span><button data-d="-1,0" aria-label="Left">&#9664;</button><button data-d="0,1" aria-label="Down">&#9660;</button><button data-d="1,0" aria-label="Right">&#9654;</button></div><div class="row" style="justify-content:center"><button class="btn" id="nst">Start</button></div><div class="fb center" id="nf">Arrow keys, WASD, the buttons, or swipe on the board.</div>';
+    var cv=$('#cv'),g=cv.getContext('2d');
+    function place(){do{food=[rnd(0,C-1),rnd(0,C-1)]}while(s.some(function(p){return p[0]===food[0]&&p[1]===food[1]}))}
+    function draw(){
+      g.clearRect(0,0,cv.width,cv.height);
+      g.fillStyle=css('--warm');g.beginPath();g.arc(food[0]*S+S/2,food[1]*S+S/2,S/2-2,0,7);g.fill();
+      g.fillStyle=css('--accent');s.forEach(function(p,i){g.globalAlpha=i?.85:1;g.fillRect(p[0]*S+1,p[1]*S+1,S-2,S-2)});g.globalAlpha=1;
+    }
+    function die(){alive=false;clearInterval(h);$('#nf').textContent='Game over. Score '+score+'.';$('#nf').className='fb center bad';$('#nst').textContent='Again';
+      if(score>+best){best=score;store('snake',score);$('#nb').textContent=score}}
+    function step(){
+      dir=nd;var hd=[s[0][0]+dir[0],s[0][1]+dir[1]];
+      if(hd[0]<0||hd[1]<0||hd[0]>=C||hd[1]>=C||s.some(function(p){return p[0]===hd[0]&&p[1]===hd[1]})){die();return}
+      s.unshift(hd);
+      if(hd[0]===food[0]&&hd[1]===food[1]){score++;$('#ns').textContent=score;place()}else s.pop();
+      draw();
+    }
+    function start(){clearInterval(h);s=[[10,10],[9,10],[8,10]];dir=nd=[1,0];score=0;$('#ns').textContent=0;$('#nf').textContent='';$('#nf').className='fb center';place();alive=true;draw();h=every(step,120)}
+    function turn(x,y){if(x===-dir[0]&&y===-dir[1])return;nd=[x,y];if(!alive&&!s)return}
+    function key(e){
+      var m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[e.key];
+      if(!m)return;e.preventDefault();if(!alive)start();turn(m[0],m[1]);
+    }
+    document.addEventListener('keydown',key);
+    cleanup=function(){document.removeEventListener('keydown',key)};
+    $('.dpad').onclick=function(e){var b=e.target.closest('[data-d]');if(!b)return;var d=b.dataset.d.split(',');if(!alive)start();turn(+d[0],+d[1])};
+    var sx,sy;
+    cv.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+    cv.addEventListener('touchend',function(e){var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;
+      if(!alive)start();if(Math.abs(dx)>Math.abs(dy))turn(dx>0?1:-1,0);else turn(0,dy>0?1:-1)});
+    $('#nst').onclick=start;
+    s=[[10,10],[9,10],[8,10]];dir=nd=[1,0];place();draw();
+  }
+
+  function g2048(el){
+    var N=4,b,score,best=store('g2048')||0,over;
+    el.innerHTML='<div class="stat">'+stat('Score','gs',0)+stat('Best','gb',best)+'</div><div class="board" id="gb2"></div><div class="row" style="justify-content:center"><button class="btn" id="gn">New game</button></div><div class="fb center" id="gf">Use arrow keys or swipe on the board.</div>';
+    function add(){var e=[];b.forEach(function(r,y){r.forEach(function(v,x){if(!v)e.push([y,x])})});if(!e.length)return;var c=e[rnd(0,e.length-1)];b[c[0]][c[1]]=Math.random()<.9?2:4}
+    function slide(r){var a=r.filter(Boolean),o=[],i=0;while(i<a.length){if(a[i]===a[i+1]){o.push(a[i]*2);score+=a[i]*2;i+=2}else{o.push(a[i]);i++}}while(o.length<N)o.push(0);return o}
+    function draw(){
+      $('#gb2').innerHTML=b.map(function(r){return r.map(function(v){
+        if(!v)return '<div class="t" style="background:var(--bg)"></div>';
+        var lv=Math.log2(v),l=Math.max(32,82-lv*5);
+        return '<div class="t" style="background:hsl('+(175-lv*9)+',60%,'+l+'%);color:'+(l<58?'#fff':'#06201b')+';font-size:'+(v>=1024?'1.1rem':v>=128?'1.3rem':'1.6rem')+'">'+v+'</div>'}).join('')}).join('');
+      $('#gs').textContent=score;
+      if(score>+best){best=score;store('g2048',score);$('#gb').textContent=score}
+    }
+    function stuck(){for(var y=0;y<N;y++)for(var x=0;x<N;x++){if(!b[y][x])return false;if(x<N-1&&b[y][x]===b[y][x+1])return false;if(y<N-1&&b[y][x]===b[y+1][x])return false}return true}
+    function move(d){
+      if(over)return;var old=JSON.stringify(b);
+      if(d<2){b=b.map(function(r){return d===1?slide(r.slice().reverse()).reverse():slide(r)})}
+      else{for(var x=0;x<N;x++){var col=b.map(function(r){return r[x]});if(d===3)col.reverse();col=slide(col);if(d===3)col.reverse();for(var y=0;y<N;y++)b[y][x]=col[y]}}
+      if(JSON.stringify(b)!==old){add();draw();if(stuck()){over=true;$('#gf').textContent='No moves left.';$('#gf').className='fb center bad'}}
+    }
+    function reset(){b=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];score=0;over=false;$('#gf').textContent='Use arrow keys or swipe on the board.';$('#gf').className='fb center';add();add();draw()}
+    function key(e){var m={ArrowLeft:0,ArrowRight:1,ArrowUp:2,ArrowDown:3}[e.key];if(m===undefined)return;e.preventDefault();move(m)}
+    document.addEventListener('keydown',key);
+    cleanup=function(){document.removeEventListener('keydown',key)};
+    var sx,sy,bd=$('#gb2');
+    bd.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+    bd.addEventListener('touchend',function(e){var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;
+      if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:0);else move(dy>0?3:2)});
+    $('#gn').onclick=reset;reset();
+  }
+
+  /* ---------- Chill ---------- */
+  function breathe(el){
+    var phases=[['Breathe in','in'],['Hold','hold-in'],['Breathe out','out'],['Hold','hold-out']],p=0,rounds=0,on=false;
+    el.classList.add('center');
+    el.innerHTML='<div class="orb" id="orb">Ready</div><div class="stat">'+stat('Rounds','rd',0)+'</div><button class="btn" id="bg">Start</button><p class="sub">Inhale through the nose, exhale slowly through the mouth. Four rounds is plenty.</p>';
+    var orb=$('#orb');
+    function step(){orb.textContent=phases[p][0];orb.className='orb '+phases[p][1];p=(p+1)%4;if(p===0){rounds++;$('#rd').textContent=rounds}later(step,4000)}
+    $('#bg').onclick=function(){
+      if(on){clearAll();on=false;orb.className='orb';orb.textContent='Paused';$('#bg').textContent='Start';return}
+      on=true;p=0;$('#bg').textContent='Stop';step();
+    };
+  }
+
+  function bubbles(el){
+    var n=0;
+    el.innerHTML='<div class="stat">'+stat('Popped','bp',0)+'</div><div class="sq bub" id="bw"></div><div class="row"><button class="btn ghost" id="bn">New sheet</button></div><div class="fb" id="bf"></div>';
+    function fill(){n=0;$('#bp').textContent=0;$('#bf').textContent='';var h='';for(var i=0;i<48;i++)h+='<button data-b aria-label="Bubble"></button>';$('#bw').innerHTML=h}
+    $('#bw').onclick=function(e){var b=e.target.closest('[data-b]');if(!b||b.className)return;b.className='popped';n++;$('#bp').textContent=n;beep(rnd(500,900),.06,.08,'square');
+      if(n===48)$('#bf').textContent='All 48 popped. Feels good, right?'};
+    $('#bn').onclick=fill;fill();
+  }
+
+  function doodle(el){
+    var cols=['ink','#0b8f7d','#e8920f','#d9534f','#3b82c4','#8e5bd0'],col='ink',size=5;
+    el.innerHTML='<canvas id="dc" height="320" style="width:100%"></canvas><div class="row" id="dsw"></div><div class="row"><label for="dsz" class="label">Brush</label><input type="range" id="dsz" min="2" max="24" value="5"><button class="btn ghost" id="dcl">Clear</button></div>';
+    var cv=$('#dc');cv.width=Math.max(240,cv.clientWidth);var g=cv.getContext('2d'),down=false;
+    g.lineCap='round';g.lineJoin='round';
+    function sw(){$('#dsw').innerHTML=cols.map(function(c){return '<button class="sw" data-c="'+c+'" aria-pressed="'+(c===col)+'" aria-label="Colour '+c+'" style="background:'+(c==='ink'?'var(--fg)':c)+'"></button>'}).join('')}
+    sw();
+    $('#dsw').onclick=function(e){var b=e.target.closest('[data-c]');if(b){col=b.dataset.c;sw()}};
+    $('#dsz').oninput=function(){size=+this.value};
+    function pt(e){var r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]}
+    cv.addEventListener('pointerdown',function(e){down=true;cv.setPointerCapture(e.pointerId);var p=pt(e);g.strokeStyle=col==='ink'?css('--fg'):col;g.lineWidth=size;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0]+.01,p[1]);g.stroke()});
+    cv.addEventListener('pointermove',function(e){if(!down)return;var p=pt(e);g.lineTo(p[0],p[1]);g.stroke();g.beginPath();g.moveTo(p[0],p[1])});
+    cv.addEventListener('pointerup',function(){down=false});
+    $('#dcl').onclick=function(){g.clearRect(0,0,cv.width,cv.height)};
+  }
+
+  function noise(el){
+    var kinds=[['rain','Rain'],['brown','Brown'],['pink','Pink'],['white','White']],kind='rain',src=null,gain=null;
+    el.innerHTML='<p class="sub">Steady background sound helps some people focus or relax. Start it, then adjust the volume.</p><div class="row" id="nk"></div><div class="row"><button class="btn" id="nt">Play</button><label for="nv" class="label">Volume</label><input type="range" id="nv" min="0" max="100" value="40"></div><div class="fb" id="nf"></div>';
+    function chips(){$('#nk').innerHTML=kinds.map(function(k){return '<button class="btn ghost" data-k="'+k[0]+'" aria-pressed="'+(k[0]===kind)+'">'+k[1]+'</button>'}).join('')}
+    chips();
+    function buf(c,type){
+      var len=c.sampleRate*3,bf=c.createBuffer(1,len,c.sampleRate),d=bf.getChannelData(0),last=0,b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for(var i=0;i<len;i++){var w=Math.random()*2-1;
+        if(type==='brown'){last=(last+.02*w)/1.02;d[i]=last*3.5}
+        else if(type==='pink'){b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}
+        else d[i]=w*.5}
+      return bf;
+    }
+    function stop(){if(src){try{src.stop()}catch(e){}src=null}$('#nt').textContent='Play'}
+    function play(){
+      stop();var c=audio();if(!c){$('#nf').textContent='Sound is not available in this view.';return}
+      src=c.createBufferSource();src.buffer=buf(c,kind==='rain'?'white':kind);src.loop=true;
+      gain=c.createGain();gain.gain.value=$('#nv').value/100*.6;
+      var node=src;
+      if(kind==='rain'){var hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;var lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7000;node.connect(hp);hp.connect(lp);node=lp}
+      node.connect(gain);gain.connect(c.destination);src.start();$('#nt').textContent='Stop';$('#nf').textContent='';
+    }
+    $('#nk').onclick=function(e){var b=e.target.closest('[data-k]');if(!b)return;kind=b.dataset.k;chips();if(src)play()};
+    $('#nt').onclick=function(){if(src)stop();else play()};
+    $('#nv').oninput=function(){if(gain)gain.gain.value=this.value/100*.6};
+    cleanup=stop;
+  }
+
+  /* ---------- Fun ---------- */
+  function decider(el){
+    el.innerHTML='<div class="big" id="dr">Pick one</div><div class="row"><button class="btn" id="dc1">Flip a coin</button><button class="btn" id="dc2">Roll a die</button><button class="btn" id="dc3">Yes or no</button></div><div class="label">Or choose from your own list</div><div class="row"><input type="text" id="dl" placeholder="pizza, salad, sandwich" aria-label="Options separated by commas"><button class="btn ghost" id="dc4">Choose</button></div>';
+    function out(t){$('#dr').textContent=t}
+    $('#dc1').onclick=function(){out(Math.random()<.5?'Heads':'Tails')};
+    $('#dc2').onclick=function(){out('You rolled a '+rnd(1,6))};
+    $('#dc3').onclick=function(){out(Math.random()<.5?'Yes':'No')};
+    $('#dc4').onclick=function(){var o=$('#dl').value.split(',').map(function(s){return s.trim()}).filter(Boolean);out(o.length?o[rnd(0,o.length-1)]:'Type some options first')};
+  }
+
+  show();
+})();
+</script>
