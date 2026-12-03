@@ -104,6 +104,12 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
 .type .ok{color:var(--good)}.type .bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 20%,transparent)}
 .sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
 .sw[aria-pressed="true"]{outline:3px solid var(--fg);outline-offset:2px}
+.kb{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}
+.kb button{padding:9px 0;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font-weight:700}
+.kb button:disabled{opacity:.4;cursor:default}
+.kb button.hit{border-color:var(--good);color:var(--good)}
+.kb button.miss{border-color:var(--bad);color:var(--bad)}
+.lines p{margin:0 0 6px}
 @media (prefers-reduced-motion:reduce){.orb,.card,.sp,.bub button{transition:none}}
 </style>
 
@@ -139,6 +145,10 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
   function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
   function mmss(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
 
+  function getJ(k,d){try{var v=store(k);return v?JSON.parse(v):d}catch(e){return d}}
+  function setJ(k,v){store(k,JSON.stringify(v))}
+  function plays(id){var m=getJ('plays',{});m[id]=(m[id]||0)+1;setJ('plays',m)}
+  function dkey(off){var d=new Date();d.setDate(d.getDate()+off);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
   var timers=[], cleanup=null, ac=null;
   function later(fn,ms){var t=setTimeout(fn,ms);timers.push(t);return t}
   function every(fn,ms){var t=setInterval(fn,ms);timers.push(t);return t}
@@ -147,6 +157,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
   function beep(f,d,v,type){var c=audio();if(!c)return;try{var o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=v||.08;o.connect(g);g.connect(c.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d);o.stop(c.currentTime+d)}catch(e){}}
 
   var TABS=[
+    ["today","Today","Start here: today's challenge, a sleepy fix, and your scores."],
     ['move','Move','Get the blood flowing. Standing up beats any coffee.'],
     ['brain','Brain','Quick mental workouts to wake your head up.'],
     ['games','Games','Short rounds you can finish between tasks.'],
@@ -154,6 +165,9 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     ['fun','Fun','Silly, random, and good for a smile.']
   ];
   var ACTS=[
+    {id:'daily',tab:'today',name:'Daily challenge',desc:'A new riddle, sums and a dare every day. Keep your streak.',time:'2 min',run:daily},
+    {id:'sleepy',tab:'today',name:"I'm sleepy right now",desc:'A 3-minute wake-up routine that measures the difference.',time:'3 min',run:sleepy},
+    {id:'stats',tab:'today',name:'My stats',desc:'Your streak, best scores and favourite activities.',time:'1 min',run:stats},
     {id:'stretch',tab:'move',name:'Desk stretch',desc:'Six moves at your chair, 30 seconds each.',time:'3 min',run:function(e){timerSteps(e,'Six quick moves',[['Neck tilt','Drop your right ear toward your shoulder. Switch sides halfway.',30],['Shoulder rolls','Roll both shoulders slowly back, big circles.',30],['Seated twist','Hold the chair back and twist gently to the right, then left.',30],['Wrist and finger stretch','Arm out, palm up, pull the fingers back. Then palm down.',30],['Stand and reach','Stand up, reach both arms to the ceiling, and rise on your toes.',30],['Forward fold','Stand, let your head and arms hang loose. Bend your knees if you need to.',30]],'Drink some water before you sit back down.')}},
     {id:'circuit',tab:'move',name:'Quick circuit',desc:'Five bursts that raise your heart rate.',time:'3 min',run:function(e){timerSteps(e,'Five bursts, 30 seconds each',[['Jumping jacks','Arms and legs wide, steady pace.',30],['March in place','Lift your knees high and swing your arms.',30],['Squats','Sit back like there is a chair behind you.',30],['Desk push-ups','Hands on the desk edge, body straight, lower and push.',30],['High knees','Run on the spot, knees to hip height.',30]],'Heart rate up. Shake out your arms and legs.')}},
     {id:'eyes',tab:'move',name:'Eye rest',desc:'The 20-20-20 reset for tired screen eyes.',time:'1 min',run:function(e){timerSteps(e,'Three steps for your eyes',[['Look far away','Find something at least 6 metres (20 feet) away and focus on it.',20],['Blink slowly','Close your eyes tightly for 2 seconds, open, repeat.',20],['Palm warmth','Rub your palms together and rest them over closed eyes.',20]],'Eyes rested. Do this every 20 minutes.')}},
@@ -171,6 +185,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'reaction',tab:'games',name:'Reaction test',desc:'Tap the moment the pad turns green.',time:'1 min',run:reaction},
     {id:'ttt',tab:'games',name:'Tic-tac-toe',desc:'You are X. Play the computer.',time:'1 min',run:ttt},
     {id:'whack',tab:'games',name:'Whack-a-mole',desc:'Tap the orange squares in 30 seconds.',time:'1 min',run:whack},
+    {id:'hangman',tab:'games',name:'Hangman',desc:'Guess the word before the lives run out.',time:'2 min',run:hangman},
     {id:'snake',tab:'games',name:'Snake',desc:'Eat, grow, and do not hit the walls.',time:'3 min',run:snake},
     {id:'mines',tab:'games',name:'Minesweeper',desc:'Find all 10 bombs without stepping on one.',time:'3 min',run:mines},
     {id:'g2048',tab:'games',name:'2048',desc:'Slide and merge tiles. Arrows or swipe.',time:'5 min',run:g2048},
@@ -180,6 +195,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     {id:'doodle',tab:'chill',name:'Doodle pad',desc:'Draw anything with finger or mouse.',time:'any',run:doodle},
     {id:'noise',tab:'chill',name:'Calm sounds',desc:'Rain, brown, pink and white noise.',time:'any',run:noise},
 
+    {id:'snack',tab:'fun',name:'Which snack are you?',desc:'Five questions. One very accurate snack.',time:'1 min',run:snack},
     {id:'witch',tab:'fun',name:"Witch's prophecy",desc:'Answer a few questions. The witch predicts your future.',time:'1 min',run:witch},
     {id:'wyr',tab:'fun',name:'Would you rather',desc:'Tough choices, no right answer.',time:'1 min',run:wyr},
     {id:'joke',tab:'fun',name:'Bad jokes',desc:'Groan-worthy one-liners.',time:'1 min',run:function(e){deck(e,JOKES,{label:'Joke',reveal:'Punchline',guess:true})}},
@@ -197,7 +213,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
   var TWISTERS=[['She sells seashells by the seashore.'],['Peter Piper picked a peck of pickled peppers.'],['Red lorry, yellow lorry, red lorry, yellow lorry.'],['How can a clam cram in a clean cream can?'],['Unique New York, you know you need unique New York.'],['Fresh French fried fly fritters.'],['Six slippery snails slid slowly seaward.'],['Betty Botter bought some butter, but she said the butter\'s bitter.']];
 
   /* ---------- shell: tabs, grid, routing ---------- */
-  var curTab=store('tab')||'move';
+  var curTab=store('tab')||'today';
   function renderTabs(){
     $('#tabs').innerHTML=TABS.map(function(t){return '<button class="tab" role="tab" data-t="'+t[0]+'" aria-selected="'+(t[0]===curTab)+'">'+t[1]+'</button>'}).join('');
   }
@@ -218,6 +234,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
     if(act)curTab=act.tab;else if(tab)curTab=tab[0];
     store('tab',curTab);renderTabs();
     if(!act){st.hidden=true;$('#home').hidden=false;renderGrid();return}
+    plays(act.id);
     $('#home').hidden=true;st.hidden=false;
     st.innerHTML='<button class="back" id="back">&larr; Back to '+TABS.filter(function(t){return t[0]===act.tab})[0][1]+'</button><h2>'+act.name+'</h2><div class="body" id="body"></div>';
     $('#back').onclick=function(){location.hash=act.tab};
@@ -814,6 +831,167 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
       },700);
     }
     $('#pg').onclick=function(){n=0;reveal()};
+  }
+
+  /* ---------- Today tab ---------- */
+  function daily(el){
+    var today=dkey(0),st=getJ('daily',{last:'',count:0,best:0}),live=(st.last===today||st.last===dkey(-1))?st.count:0;
+    if(st.last===today){
+      el.innerHTML='<div class="label">Daily challenge</div><div class="big">Done for today</div><p class="sub">Come back tomorrow for a new one.</p><div class="stat">'+stat('Day streak','d1',st.count)+stat('Best streak','d2',st.best)+'</div>';
+      return;
+    }
+    var r=wrng(wseed('daily'+today)),rid=RIDDLES[Math.floor(r()*RIDDLES.length)];
+    var DARES=['Drink a full glass of water.','Stand up and stretch your arms to the ceiling for 20 seconds.','Look out of a window and name five things you can see.','Walk to the farthest corner of the room and back.','Do 10 slow squats.','Write down one thing you will finish today.','Take five deep breaths with your eyes closed.'];
+    var dare=DARES[Math.floor(r()*DARES.length)];
+    var a=2+Math.floor(r()*18),b=3+Math.floor(r()*8),c=2+Math.floor(r()*8);
+    var sums=[[a+' + '+b+' + '+c,a+b+c],[b+' &times; '+c,b*c],[(a+b+c)+' - '+c,a+b]];
+    var step=0,mi=0,riddleOk=false,mathOk=0;
+    el.innerHTML='<div class="stat">'+stat('Day streak','d1',live)+'</div><div class="bar"><i id="dbar"></i></div><div class="label" id="dlab"></div><div class="body" id="dbox"></div>';
+    function render(){
+      $('#dbar').style.width=(step/3*100)+'%';
+      if(step===0)riddleStep();else if(step===1){mi=0;mathStep()}else if(step===2)dareStep();else end();
+    }
+    function riddleStep(){
+      $('#dlab').textContent='Challenge 1 of 3: riddle';
+      $('#dbox').innerHTML='<div class="big">'+esc(rid[0])+'</div><div class="row"><input type="text" id="dI" autocomplete="off" placeholder="Type your answer" aria-label="Your answer"><button class="btn" id="dc">Check</button><button class="btn ghost" id="dg">Give up</button></div><div class="fb" id="df"></div>';
+      function chk(){var v=$('#dI').value;if(!v.trim())return;
+        if(guessOk(v,rid[1])){riddleOk=true;$('#df').textContent='Correct.';$('#df').className='fb good';later(function(){step=1;render()},700)}
+        else{$('#df').textContent='Not quite. Try again, or give up.';$('#df').className='fb bad';$('#dI').select()}}
+      $('#dc').onclick=chk;
+      $('#dI').addEventListener('keydown',function(e){if(e.key==='Enter')chk()});
+      $('#dg').onclick=function(){$('#df').textContent='The answer was: '+rid[1];$('#df').className='fb';later(function(){step=1;render()},1800)};
+      $('#dI').focus();
+    }
+    function mathStep(){
+      $('#dlab').textContent='Challenge 2 of 3: sums ('+(mi+1)+' of 3)';
+      $('#dbox').innerHTML='<div class="big">'+sums[mi][0]+'</div><div class="row"><input type="number" id="dm" inputmode="numeric" aria-label="Your answer"><button class="btn ghost" id="dk">Skip</button></div><p class="sub">A correct answer moves on by itself.</p>';
+      function adv(ok){if(ok)mathOk++;mi++;if(mi>=3){step=2;render()}else mathStep()}
+      $('#dm').addEventListener('input',function(){if(this.value!==''&&+this.value===sums[mi][1])adv(true)});
+      $('#dk').onclick=function(){adv(false)};
+      $('#dm').focus();
+    }
+    function dareStep(){
+      $('#dlab').textContent='Challenge 3 of 3: dare';
+      $('#dbox').innerHTML='<div class="big">'+esc(dare)+'</div><div class="row"><button class="btn" id="dd">Done</button></div>';
+      $('#dd').onclick=function(){step=3;render()};
+    }
+    function end(){
+      var count=st.last===dkey(-1)?st.count+1:1,best=Math.max(st.best||0,count);
+      setJ('daily',{last:today,count:count,best:best});
+      var line=['Your brain is officially switched on.','Tomorrow there will be a new one. Rest well.','A small win, and it counts.','The streak lives on.'][Math.floor(r()*4)];
+      $('#dlab').textContent='Complete';
+      $('#dbar').style.width='100%';
+      $('#dbox').innerHTML='<div class="big">Daily challenge complete</div><p>'+line+'</p><div class="stat">'+stat('Day streak','e1',count)+stat('Best streak','e2',best)+stat('Riddle','e3',riddleOk?'Solved':'Missed')+stat('Sums','e4',mathOk+' / 3')+'</div>';
+    }
+    render();
+  }
+
+  function sleepy(el){
+    var before=0,after=0,mi=0,sums=[];
+    function rate(title,cb){
+      el.innerHTML='<div class="mid">'+title+'</div><div class="row" id="sr">'+[1,2,3,4,5].map(function(n){return '<button class="btn ghost" data-n="'+n+'">'+n+'</button>'}).join('')+'</div><p class="sub">1 is wide awake. 5 is eyes closing.</p>';
+      $('#sr').onclick=function(e){var b=e.target.closest('[data-n]');if(b)cb(+b.dataset.n)};
+    }
+    function move(){
+      var left=30,run=false;
+      el.innerHTML='<div class="label">Step 1 of 3</div><div class="big">Stand up and move for 30 seconds</div><p class="sub">Jumping jacks, march on the spot, or shake out your arms and legs.</p><div class="bar"><i id="sb"></i></div><div class="stat">'+stat('Seconds left','st',30)+'</div><div class="row"><button class="btn" id="sg">Start</button><button class="btn ghost" id="sk">Skip</button></div>';
+      $('#sg').onclick=function(){if(run)return;run=true;$('#sg').disabled=true;
+        var h=every(function(){left--;$('#st').textContent=left;$('#sb').style.width=((30-left)/30*100)+'%';if(left<=0){clearInterval(h);beep(660,.2,.08);maths()}},1000)};
+      $('#sk').onclick=function(){clearAll();maths()};
+    }
+    function maths(){
+      mi=0;sums=[];for(var k=0;k<3;k++){var a=rnd(6,19),b=rnd(3,9);sums.push(k===1?[a+' &times; '+b,a*b]:[a+' + '+b,a+b])}
+      q();
+    }
+    function q(){
+      el.innerHTML='<div class="label">Step 2 of 3 - sum '+(mi+1)+' of 3</div><div class="big">'+sums[mi][0]+'</div><div class="row"><input type="number" id="sa" inputmode="numeric" aria-label="Your answer"><button class="btn ghost" id="sx">Skip</button></div>';
+      $('#sa').addEventListener('input',function(){if(this.value!==''&&+this.value===sums[mi][1])next()});
+      $('#sx').onclick=next;$('#sa').focus();
+      function next(){mi++;if(mi>=3)water();else q()}
+    }
+    function water(){
+      el.innerHTML='<div class="label">Step 3 of 3</div><div class="big">Drink some water and look out of a window for 20 seconds</div><div class="row"><button class="btn" id="sw">Done</button></div>';
+      $('#sw').onclick=function(){rate('How sleepy are you now?',function(n){after=n;result()})};
+    }
+    function result(){
+      var d=before-after,best=+(store('sleepybest')||0);if(d>best)store('sleepybest',d);
+      var msg=d>0?'Your sleepiness dropped from '+before+' to '+after+'. The routine worked.':d===0?'No change yet. Go outside for some daylight, then try once more.':'You feel sleepier. Your body may really need a nap. Try the Power nap timer.';
+      el.innerHTML='<div class="label">Result</div><div class="big">'+(d>0?'Awake level up':d===0?'Same as before':'Nap time')+'</div><p>'+msg+'</p><div class="stat">'+stat('Before','sa1',before)+stat('After','sa2',after)+stat('Best drop','sa3',Math.max(best,d,0))+'</div><div class="row"><button class="btn" id="sagain">Do it again</button></div>';
+      $('#sagain').onclick=function(){sleepy(el)};
+    }
+    rate('How sleepy are you right now?',function(n){before=n;move()});
+  }
+
+  function stats(el){
+    var st=getJ('daily',{last:'',count:0,best:0}),cur=(st.last===dkey(0)||st.last===dkey(-1))?st.count:0,pl=getJ('plays',{}),total=0,list=[];
+    for(var k in pl){total+=pl[k];list.push([k,pl[k]])}
+    list.sort(function(a,b){return b[1]-a[1]});
+    var name=function(id){var a=ACTS.filter(function(x){return x.id===id})[0];return a?a.name:id};
+    var B=[['Reaction time','react',' ms'],['Math sprint','math',''],['Quick quiz','quiz',' / 10'],['Memory match (fewest moves)','mem',''],['Pattern memory level','simon',''],['Typing speed','wpm',' wpm'],['Whack-a-mole','whack',''],['Snake','snake',''],['2048','g2048',''],['Minesweeper','mines',' s'],['Hangman wins','hang',''],['Fact or fiction streak','fic',''],['Micro-dares done','dares',''],['Would you rather choices','wyr','']];
+    var rows=B.filter(function(b){return store(b[1])}).map(function(b){return '<p><b>'+b[0]+':</b> '+esc(store(b[1]))+b[2]+'</p>'}).join('');
+    el.innerHTML='<div class="stat">'+stat('Day streak','t1',cur)+stat('Best streak','t2',st.best||0)+stat('Activities played','t3',total)+'</div>'
+      +'<div class="lines"><div class="label" style="margin-bottom:6px">Your favourites</div>'+(list.length?list.slice(0,3).map(function(x){return '<p>'+name(x[0])+' <span class="sub">('+x[1]+' times)</span></p>'}).join(''):'<p class="sub">Play something and it will show up here.</p>')+'</div>'
+      +'<div class="lines"><div class="label" style="margin-bottom:6px">Best scores</div>'+(rows||'<p class="sub">No scores yet.</p>')+'</div>'
+      +'<div class="row"><button class="btn ghost" id="xr">Reset my stats</button></div><div class="fb" id="xf"></div><p class="sub">Scores are saved only in this browser.</p>';
+    var armed=false;
+    $('#xr').onclick=function(){
+      if(!armed){armed=true;$('#xr').textContent='Tap again to confirm';$('#xf').textContent='This erases every score and your streak on this device.';$('#xf').className='fb bad';return}
+      try{Object.keys(localStorage).filter(function(k){return k.indexOf('wuc-')===0&&k!=='wuc-tab'}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}
+      stats(el);
+    };
+  }
+
+  /* ---------- Hangman ---------- */
+  function hangman(el){
+    var W=['coffee','pillow','window','garden','planet','rocket','bicycle','mountain','kitchen','journey','sandwich','lantern','pyramid','volcano','blanket','network','lemonade','dolphin','library','rainbow','thunder','compass','chimney','penguin'];
+    var word,got,lives,over,wins=+(store('hang')||0);
+    el.innerHTML='<div class="stat">'+stat('Lives','hl',6)+stat('Wins','hw',wins)+'</div><div class="big" id="hwd" style="letter-spacing:.15em;text-transform:uppercase"></div><div class="kb" id="hk"></div><div class="row"><button class="btn ghost" id="hn">New word</button></div><div class="fb" id="hf"></div>';
+    function draw(){
+      $('#hwd').textContent=word.split('').map(function(c){return got.indexOf(c)>-1||over?c:'_'}).join(' ');
+      $('#hl').textContent=lives;
+      $('#hk').innerHTML='abcdefghijklmnopqrstuvwxyz'.split('').map(function(c){var u=got.indexOf(c)>-1,cls=u?(word.indexOf(c)>-1?'hit':'miss'):'';return '<button data-c="'+c+'" class="'+cls+'"'+(u||over?' disabled':'')+'>'+c.toUpperCase()+'</button>'}).join('');
+    }
+    function reset(){word=W[rnd(0,W.length-1)];got=[];lives=6;over=false;$('#hf').textContent='';$('#hf').className='fb';draw()}
+    $('#hk').onclick=function(e){
+      var b=e.target.closest('[data-c]');if(!b||over)return;var c=b.dataset.c;if(got.indexOf(c)>-1)return;got.push(c);
+      if(word.indexOf(c)<0)lives--;
+      var won=word.split('').every(function(x){return got.indexOf(x)>-1});
+      if(won){over=true;wins++;store('hang',wins);$('#hw').textContent=wins;draw();$('#hf').textContent='You got it.';$('#hf').className='fb good'}
+      else if(lives<=0){over=true;draw();$('#hf').textContent='Out of lives. The word was "'+word+'".';$('#hf').className='fb bad'}
+      else draw();
+    };
+    $('#hn').onclick=reset;reset();
+  }
+
+  /* ---------- Which snack are you? ---------- */
+  function snack(el){
+    var Q=[
+      ['Your ideal Saturday morning?',[['Slow, with a warm drink','tea'],['Trying something new','noodles'],['A walk outside','fruit'],['Sleeping in, no apologies','choc']]],
+      ['Pick a superpower.',[['Calm any room','tea'],['Run really fast','noodles'],['Talk to animals','fruit'],['Be invisible','choc']]],
+      ['Your role in the group chat?',[['Gives advice','tea'],['Sends memes at 2 am','noodles'],['Organises the trip','fruit'],['Reads everything, replies rarely','choc']]],
+      ['Pick the weather.',[['Light rain','tea'],['Thunderstorm','noodles'],['Sunny breeze','fruit'],['Cosy fog','choc']]],
+      ['Your phone battery is usually...',[['Fine, I charge it at night','tea'],['Dead by lunch','noodles'],['Always topped up','fruit'],['Low, and I do not mind','choc']]]
+    ];
+    var R={
+      tea:['Hot tea','Calm, warm and reliable. People come to you when they need to talk, and you always have time. You are best enjoyed slowly.'],
+      noodles:['Spicy noodles','Bold, loud and full of surprises. Every plan with you becomes a story. People remember you, and sometimes they sweat.'],
+      fruit:['Fruit salad','Fresh, organised and the reason the picnic happens. You are a mix of many good things, and you are not afraid of a banana.'],
+      choc:['Dark chocolate','Deep, a little mysterious and best in small doses. People think you are quiet, but you are simply selective.']
+    };
+    var i=0,tally;
+    function start(){i=0;tally={tea:0,noodles:0,fruit:0,choc:0};show()}
+    function show(){
+      if(i>=Q.length){fin();return}
+      el.innerHTML='<div class="label">Question '+(i+1)+' of '+Q.length+'</div><div class="mid">'+Q[i][0]+'</div><div class="opt" id="so">'+Q[i][1].map(function(o){return '<button data-k="'+o[1]+'">'+o[0]+'</button>'}).join('')+'</div>';
+      $('#so').onclick=function(e){var b=e.target.closest('[data-k]');if(!b)return;tally[b.dataset.k]++;i++;show()};
+    }
+    function fin(){
+      var top='tea';for(var k in tally)if(tally[k]>tally[top])top=k;
+      var pct=Math.round(tally[top]/Q.length*100);
+      el.innerHTML='<div class="label">You are</div><div class="big">'+R[top][0]+'</div><p>'+R[top][1]+'</p><div class="stat">'+stat('Match','sm',pct+'%')+'</div><div class="row"><button class="btn" id="sa2">Try again</button></div>';
+      $('#sa2').onclick=start;
+    }
+    start();
   }
 
   function decider(el){
