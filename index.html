@@ -238,13 +238,39 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
   }
 
   /* ---------- generic: card deck ---------- */
+  function norm(t){return t.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}
+  function guessOk(g,ans){
+    g=norm(g);if(g.length<3)return false;
+    var STOP=['the','and','you','your','are','was','for','with','that','his','her','not','but','can','has','have','they','their','its','from','one','all','when','what','who','why','how','each','out','about','which','into','than','then','them','she','him','did','does','had','our','let','get','got'];
+    if(norm(ans).indexOf(g)>-1)return true;
+    var gw=g.split(' ');
+    return norm(ans).split(' ').some(function(w){return w.length>2&&STOP.indexOf(w)<0&&(gw.indexOf(w)>-1||g.indexOf(w)>-1)});
+  }
   function deck(el,items,o){
-    var order=shuffle(items),i=0,got=0,miss=0;
-    el.innerHTML=(o.guess?'<div class="stat">'+stat('Got it','gt',0)+stat('Missed','gm',0)+'</div>':'')+'<div class="label" id="dl"></div><div class="big" id="dq"></div><div class="mid accent" id="da" hidden></div><div class="row">'+(o.reveal?'<button class="btn" id="dv">'+o.reveal+'</button>':'')+(o.guess?'<button class="btn" id="dg" hidden>Got it</button><button class="btn ghost" id="dm" hidden>Missed it</button>':'')+'<button class="btn'+(o.reveal?' ghost':'')+'" id="dn">'+(o.guess?'Skip':'Next')+'</button></div>';
+    var order=shuffle(items),i=0,got=0,miss=0,done=false;
+    el.innerHTML=(o.guess?'<div class="stat">'+stat('Correct','gt',0)+stat('Missed','gm',0)+'</div>':'')+'<div class="label" id="dl"></div><div class="big" id="dq"></div>'+(o.guess?'<div class="row"><input type="text" id="dI" autocomplete="off" placeholder="Type your answer" aria-label="Your answer"><button class="btn" id="dc">Check</button></div><div class="fb" id="df"></div>':'')+'<div class="mid accent" id="da" hidden></div><div class="row">'+(o.reveal?'<button class="btn'+(o.guess?' ghost':'')+'" id="dv">'+(o.guess?'Give up':o.reveal)+'</button>':'')+'<button class="btn'+(o.reveal?' ghost':'')+'" id="dn">'+(o.guess?'Skip':'Next')+'</button></div>';
     function nxt(){i=(i+1)%order.length;load()}
-    function load(){$('#dl').textContent=o.label+' '+(i+1)+' of '+order.length;$('#dq').textContent=order[i][0];if(o.reveal){$('#da').textContent=order[i][1];$('#da').hidden=true;$('#dv').hidden=false}if(o.guess){$('#dg').hidden=true;$('#dm').hidden=true}}
-    if(o.reveal)$('#dv').onclick=function(){$('#da').hidden=false;if(o.guess){$('#dv').hidden=true;$('#dg').hidden=false;$('#dm').hidden=false}};
-    if(o.guess){$('#dg').onclick=function(){got++;$('#gt').textContent=got;nxt()};$('#dm').onclick=function(){miss++;$('#gm').textContent=miss;nxt()}}
+    function load(){
+      done=false;$('#dl').textContent=o.label+' '+(i+1)+' of '+order.length;$('#dq').textContent=order[i][0];
+      if(o.reveal){$('#da').textContent=order[i][1];$('#da').hidden=true;$('#dv').hidden=false}
+      if(o.guess){$('#dI').value='';$('#dI').disabled=false;$('#dc').disabled=false;$('#df').textContent='';$('#df').className='fb';$('#dn').textContent='Skip';$('#dn').className='btn ghost';$('#dI').focus()}
+    }
+    function finish(ok){
+      done=true;if(ok)got++;else miss++;
+      $('#gt').textContent=got;$('#gm').textContent=miss;$('#da').hidden=false;$('#dv').hidden=true;$('#dI').disabled=true;$('#dc').disabled=true;
+      $('#dn').textContent='Next';$('#dn').className='btn';
+    }
+    if(o.reveal&&!o.guess)$('#dv').onclick=function(){$('#da').hidden=false};
+    if(o.guess){
+      function check(){
+        if(done)return;var v=$('#dI').value;if(!v.trim())return;
+        if(guessOk(v,order[i][1])){$('#df').textContent='Correct.';$('#df').className='fb good';finish(true)}
+        else{$('#df').textContent='Not quite. Try again, or give up to see the answer.';$('#df').className='fb bad';$('#dI').select()}
+      }
+      $('#dc').onclick=check;
+      $('#dI').addEventListener('keydown',function(e){if(e.key==='Enter')check()});
+      $('#dv').onclick=function(){$('#df').textContent='The answer is below.';$('#df').className='fb';finish(false)};
+    }
     $('#dn').onclick=nxt;
     load();
   }
