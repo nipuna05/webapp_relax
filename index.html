@@ -330,7 +330,7 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
   /* ---------- Brain ---------- */
   function math(el){
     var score=0,left=45,q,live=false,best=store('math')||0;
-    el.innerHTML='<div class="stat">'+stat('Time','mt',45)+stat('Score','ms',0)+stat('Best','mb',best)+'</div><div class="big" id="mq">Ready?</div><div class="row"><input type="number" id="ma" inputmode="numeric" aria-label="Your answer" disabled><button class="btn" id="mg">Start</button></div><div class="fb" id="mf"></div>';
+    el.innerHTML='<div class="stat">'+stat('Time','mt',45)+stat('Score','ms',0)+stat('Best','mb',best)+'</div><div class="big" id="mq">Ready?</div><div class="row"><input type="number" id="ma" inputmode="numeric" aria-label="Your answer" disabled><button class="btn" id="mg">Start</button></div><div class="fb" id="mf"></div><p class="sub">A correct answer scores by itself. No need to press Enter.</p>';
     function next(){
       var t=rnd(0,2),a=rnd(3,20+score*2),b=rnd(2,12);
       if(t===0)q=[a+' + '+b,a+b];else if(t===1){if(b>a){var x=a;a=b;b=x}q=[a+' - '+b,a-b]}else{a=rnd(2,12);q=[a+' &times; '+b,a*b]}
@@ -340,9 +340,14 @@ canvas{display:block;border-radius:14px;background:var(--bg);border:1.5px solid 
       if(score>+best){best=score;store('math',score);$('#mb').textContent=score;$('#mf').textContent='New best.';$('#mf').className='fb good'}}
     $('#mg').onclick=function(){clearAll();score=0;left=45;live=true;$('#ms').textContent=0;$('#mt').textContent=45;$('#mf').textContent='';$('#ma').disabled=false;$('#ma').focus();next();
       every(function(){left--;$('#mt').textContent=left;if(left<=0){clearAll();end()}},1000)};
+    function right(inp){score++;$('#ms').textContent=score;$('#mf').textContent='Correct';$('#mf').className='fb good';next()}
+    $('#ma').addEventListener('input',function(){
+      if(!live||this.value==='')return;
+      if(+this.value===q[1])right(this);
+    });
     $('#ma').addEventListener('keydown',function(e){
       if(e.key!=='Enter'||!live||this.value==='')return;
-      if(+this.value===q[1]){score++;$('#ms').textContent=score;$('#mf').textContent='';next()}
+      if(+this.value===q[1]){right(this)}
       else{$('#mf').textContent='Not quite. Try again.';$('#mf').className='fb bad';this.select()}});
   }
 
